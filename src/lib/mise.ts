@@ -234,6 +234,36 @@ export interface MiseActionResultPayload {
 }
 
 // ---------------------------------------------------------------------------
+// Self-update (port of MiseSelfUpdateInfo / MiseSelfUpdateRunResult)
+// ---------------------------------------------------------------------------
+
+export interface MiseSelfUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  tagName: string;
+  releaseUrl: string;
+  hasUpdate: boolean;
+  installSource: string;
+  upgradeCommand: string;
+  executable: string;
+  arguments: string[];
+  workingDirectory: string | null;
+  usesPackageManager: boolean;
+  useMiseProcessService: boolean;
+}
+
+export interface MiseSelfUpdateRunPayload {
+  command: string;
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+  durationMs: number;
+  isSuccess: boolean;
+  stdoutSnippet: string | null;
+  stderrSnippet: string | null;
+}
+
+// ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
 
@@ -344,6 +374,9 @@ export const miseApi = {
       script,
       workingDirectory: workingDirectory ?? null,
     }),
+
+  checkSelfUpdate: () => invoke<MiseSelfUpdateInfo>("mise_check_self_update"),
+  runSelfUpdate: () => invoke<MiseSelfUpdateRunPayload>("mise_run_self_update"),
 
   fetchHistory: () => invoke<HistoryEntry[]>("mise_fetch_history"),
   appendHistoryEntry: (entry: HistoryEntry) => invoke<void>("mise_append_history_entry", { entry }),

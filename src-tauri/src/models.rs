@@ -355,6 +355,7 @@ pub struct ToolRecord {
 impl ToolRecord {
     /// Port of `ToolRecord.copyWith` restricted to the fields the hydration
     /// step may change; everything else is carried over verbatim.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_remote_state(
         mut self,
         latest_stable_version: String,

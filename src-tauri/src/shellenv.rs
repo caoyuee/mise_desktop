@@ -121,7 +121,7 @@ pub fn parse_mise_proxy_environment_from_config(content: &str) -> HashMap<String
             }
         }
         let Some(value) = found else { continue };
-        for alias in aliases.iter().copied() {
+        for alias in aliases.iter() {
             result.insert(alias.to_string(), value.clone());
         }
     }
@@ -141,7 +141,7 @@ pub fn global_mise_config_path() -> Option<String> {
 }
 
 /// Port of `_extractTomlSection`.
-fn extract_toml_section<'a>(content: &'a str, section_name: &str) -> Option<String> {
+fn extract_toml_section(content: &str, section_name: &str) -> Option<String> {
     if content.trim().is_empty() {
         return None;
     }

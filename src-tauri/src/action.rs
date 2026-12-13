@@ -15,6 +15,10 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+/// Progress listener handed to `run_script`; broadcast to the Tauri event
+/// layer from the command wrapper.
+pub type ActionProgressCallback = Arc<dyn Fn(&MiseActionProgressEvent) + Send + Sync>;
+
 // ---------------------------------------------------------------------------
 // Lockfile cleanup (MiseLockfileSnapshot / Report / Cleaner)
 // ---------------------------------------------------------------------------
@@ -517,7 +521,7 @@ impl MiseActionRunner {
         &self,
         script: &str,
         working_directory: Option<&str>,
-        on_progress: Option<Arc<dyn Fn(&MiseActionProgressEvent) + Send + Sync>>,
+        on_progress: Option<ActionProgressCallback>,
     ) -> Result<MiseActionResult, MiseProcessError> {
         let commands: Vec<ExecutedMiseCommand> = Vec::new();
         let mut result = MiseActionResult {
@@ -790,14 +794,6 @@ mod tests {
         }
     }
 
-    fn stderr_step(text: &str, exit_code: i32) -> FakeStep {
-        FakeStep {
-            outputs: vec![(MiseCommandOutputSource::Stderr, text.to_string())],
-            exit_code,
-            ..Default::default()
-        }
-    }
-
     fn event_types(events: &[MiseActionProgressEvent]) -> Vec<MiseActionProgressEventType> {
         events.iter().map(|event| event.event_type).collect()
     }
@@ -910,7 +906,7 @@ mod tests {
                     MiseCommandOutputSource::Stderr,
                     format!(
                         "stuck: {}/evil/../mise/lockfiles/node.lock",
-                        base.path().to_string_lossy().to_string()
+                        base.path().to_string_lossy()
                     ),
                 )],
                 exit_code: 3,
@@ -1052,8 +1048,10 @@ mod tests {
 
     #[test]
     fn result_aggregation_mirrors_dart_getters() {
-        let mut result = MiseActionResult::default();
-        result.script = "mise a\nmise b".to_string();
+        let mut result = MiseActionResult {
+            script: "mise a\nmise b".to_string(),
+            ..Default::default()
+        };
         result.commands.push(ExecutedMiseCommand {
             command: "mise a".to_string(),
             stdout: "alpha".to_string(),

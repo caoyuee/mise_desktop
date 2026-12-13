@@ -172,7 +172,7 @@ pub struct MiseProcessResult {
 
 /// Streams one pipe line-by-line into the optional callback while
 /// accumulating the full raw bytes for the final result.
-async fn collect_pipe_output<R: tokio::io::AsyncRead + Unpin>(
+pub(crate) async fn collect_pipe_output<R: tokio::io::AsyncRead + Unpin>(
     pipe: R,
     source: MiseCommandOutputSource,
     on_output: Option<Arc<MiseOutputCallback>>,
@@ -592,7 +592,7 @@ impl MiseProcessApi for LocalMiseProcess {
                 shell_environment
                     .get("SHELL")
                     .map(String::as_str)
-                    .or_else(|| fallback_shell.as_deref()),
+                    .or(fallback_shell.as_deref()),
             );
             let escaped = std::iter::once(executable.as_str())
                 .chain(request.arguments.iter().map(String::as_str))
@@ -629,7 +629,7 @@ impl MiseProcessApi for LocalMiseProcess {
             shell_environment
                 .get("SHELL")
                 .map(String::as_str)
-                .or_else(|| fallback_shell.as_deref()),
+                .or(fallback_shell.as_deref()),
         );
 
         self.execute(
@@ -673,7 +673,7 @@ impl MiseProcessApi for LocalMiseProcess {
 }
 
 /// Port of the timeout kill ladder: SIGTERM → 3s → SIGKILL → 1s.
-async fn terminate_child(child: &mut tokio::process::Child) {
+pub(crate) async fn terminate_child(child: &mut tokio::process::Child) {
     #[cfg(unix)]
     {
         if let Some(pid) = child.id() {

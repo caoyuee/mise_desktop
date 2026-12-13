@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
+import { getVersion } from "@tauri-apps/api/app";
 import { routes } from "../router";
+import { useAppUpdateStore } from "../stores/appUpdate";
 
 const icons: Record<string, string> = {
   dashboard:
@@ -14,6 +17,56 @@ const icons: Record<string, string> = {
 };
 
 const route = useRoute();
+const appUpdate = useAppUpdateStore();
+const appVersion = ref<string | null>(null);
+
+onMounted(async () => {
+  try {
+    appVersion.value = await getVersion();
+  } catch {
+    appVersion.value = null;
+  }
+});
+
+const updateLabel = computed(() => {
+  switch (appUpdate.phase) {
+    case "checking":
+      return "检查更新中…";
+    case "available":
+      return `发现新版本 ${appUpdate.version ?? ""}`;
+    case "downloading":
+      return `下载中 ${formatProgress()}`;
+    case "ready":
+      return "重启以完成更新";
+    case "uptodate":
+      return "已是最新版本";
+    case "failed":
+      return appUpdate.message ? `检查更新失败:${appUpdate.message}` : "检查更新失败";
+    default:
+      return "检查应用更新";
+  }
+});
+
+function formatProgress(): string {
+  const total = appUpdate.totalBytes;
+  const done = appUpdate.downloadedBytes;
+  if (total > 0) {
+    return `${Math.min(100, Math.round((done / total) * 100))}%`;
+  }
+  return `${Math.round(done / 1024)} KB`;
+}
+
+function onUpdateClick(): void {
+  if (appUpdate.phase === "available") {
+    void appUpdate.downloadAndInstall();
+    return;
+  }
+  if (appUpdate.phase === "ready") {
+    void appUpdate.restart();
+    return;
+  }
+  void appUpdate.check();
+}
 </script>
 
 <template>
@@ -55,6 +108,33 @@ const route = useRoute();
       </router-link>
     </nav>
 
-    <div class="mt-auto px-5 pb-5 text-xs text-ink-3">Tauri 重构版 · v1.0.0</div>
+    <div class="mt-auto flex flex-col gap-2 px-5 pb-5">
+      <button
+        type="button"
+        class="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors"
+        :class="
+          appUpdate.phase === 'available' || appUpdate.phase === 'ready'
+            ? 'bg-accent-soft text-accent'
+            : 'text-ink-3 hover:bg-panel hover:text-ink-2'
+        "
+        :disabled="appUpdate.phase === 'checking' || appUpdate.phase === 'downloading'"
+        @click="onUpdateClick"
+      >
+        <span
+          class="size-2 rounded-full"
+          :class="{
+            'bg-accent': appUpdate.phase === 'available' || appUpdate.phase === 'ready',
+            'bg-ink-3 animate-pulse':
+              appUpdate.phase === 'checking' || appUpdate.phase === 'downloading',
+            'bg-ink-3/50':
+              appUpdate.phase === 'idle' ||
+              appUpdate.phase === 'uptodate' ||
+              appUpdate.phase === 'failed',
+          }"
+        />
+        <span class="truncate">{{ updateLabel }}</span>
+      </button>
+      <p class="text-xs text-ink-3">Tauri 重构版 · v{{ appVersion ?? "1.0.0" }}</p>
+    </div>
   </aside>
 </template>

@@ -302,9 +302,9 @@ pub fn normalize_path_with_home(path: &str, home: Option<&str>) -> String {
         return String::new();
     }
 
-    let expanded = if trimmed.starts_with("~/") {
+    let expanded = if let Some(stripped) = trimmed.strip_prefix("~/") {
         match home {
-            Some(home) => format!("{home}/{}", &trimmed[2..]),
+            Some(home) => format!("{home}/{stripped}"),
             None => trimmed.to_string(),
         }
     } else {
@@ -363,7 +363,7 @@ mod tests {
         // The default directory was persisted so the next fetch reads it back.
         let file = dir.path().join("project_scan_directories.json");
         let raw = std::fs::read_to_string(file).unwrap();
-        assert!(raw.contains(&directories[0].path()));
+        assert!(raw.contains(directories[0].path()));
     }
 
     #[test]
@@ -478,10 +478,7 @@ mod tests {
 
         let relative = normalize_path_with_home("sub/dir", Some(home));
         let cwd = std::env::current_dir().unwrap();
-        assert_eq!(
-            relative,
-            format!("{}/sub/dir", cwd.to_string_lossy().to_string())
-        );
+        assert_eq!(relative, format!("{}/sub/dir", cwd.to_string_lossy()));
 
         assert_eq!(normalize_path_with_home("   ", None), "");
     }

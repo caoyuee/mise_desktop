@@ -17,9 +17,10 @@ import { onActionProgress } from "../lib/events";
 import { miseApi, type HistoryEntry } from "../lib/mise";
 import { useDashboardStore } from "../stores/dashboard";
 
-const SELF_UPDATE_COMMAND = "mise self-update --yes";
-const INSTALL_SOURCE_LABEL = "直接安装";
-const GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/jdx/mise/releases/latest";
+// Defaults shown before the first check; the Rust backend reports the real
+// install source and upgrade command via `mise_check_self_update`.
+const DEFAULT_UPGRADE_COMMAND = "mise self-update --yes";
+const DEFAULT_INSTALL_SOURCE = "直接安装";
 const MAX_UPDATE_LOG_LINES = 80;
 
 const store = useDashboardStore();
@@ -38,105 +39,6 @@ function formatClock(value: Date): string {
   const hours = String(value.getHours()).padStart(2, "0");
   const minutes = String(value.getMinutes()).padStart(2, "0");
   return `${hours}:${minutes}`;
-}
-
-/** Port of the Dart release normalization (strip refs/tags, v prefix, build). */
-function normalizeReleaseVersion(raw: string): string | null {
-  let version = raw.trim();
-  if (version.startsWith("refs/tags/")) {
-    version = version.slice("refs/tags/".length);
-  }
-  if (version.startsWith("v") || version.startsWith("V")) {
-    version = version.slice(1);
-  }
-  const buildIndex = version.indexOf("+");
-  if (buildIndex >= 0) {
-    version = version.slice(0, buildIndex);
-  }
-  return version || null;
-}
-
-function splitReleaseVersion(version: string): {
-  core: number[];
-  prerelease: string[] | null;
-} {
-  const [main, ...rest] = version.split("-");
-  const prerelease =
-    rest.length > 0
-      ? rest
-          .join("-")
-          .split(".")
-          .filter((part) => part.length > 0)
-      : null;
-  const core = main.split(".").map((part) => Number.parseInt(part, 10) || 0);
-  return { core, prerelease };
-}
-
-/** Port of compareReleaseVersions (numeric core, release > prerelease). */
-function isDirectReleaseNewer(candidate: string, current: string): boolean {
-  const candidateVersion = normalizeReleaseVersion(candidate);
-  const currentVersion = normalizeReleaseVersion(current);
-  if (!candidateVersion || !currentVersion) {
-    return false;
-  }
-  const candidateParts = splitReleaseVersion(candidateVersion);
-  const currentParts = splitReleaseVersion(currentVersion);
-  const length = Math.max(candidateParts.core.length, currentParts.core.length);
-  for (let index = 0; index < length; index += 1) {
-    const candidateValue = candidateParts.core[index] ?? 0;
-    const currentValue = currentParts.core[index] ?? 0;
-    if (candidateValue !== currentValue) {
-      return candidateValue > currentValue;
-    }
-  }
-  if (!candidateParts.prerelease && currentParts.prerelease) {
-    return true;
-  }
-  if (candidateParts.prerelease && !currentParts.prerelease) {
-    return false;
-  }
-  if (candidateParts.prerelease && currentParts.prerelease) {
-    const shared = Math.min(candidateParts.prerelease.length, currentParts.prerelease.length);
-    for (let index = 0; index < shared; index += 1) {
-      const candidateToken = candidateParts.prerelease[index];
-      const currentToken = currentParts.prerelease[index];
-      const candidateNumber = /^\d+$/.test(candidateToken) ? Number(candidateToken) : null;
-      const currentNumber = /^\d+$/.test(currentToken) ? Number(currentToken) : null;
-      if (candidateNumber !== null && currentNumber !== null) {
-        if (candidateNumber !== currentNumber) {
-          return candidateNumber > currentNumber;
-        }
-      } else if (candidateToken !== currentToken) {
-        return candidateToken > currentToken;
-      }
-    }
-    return candidateParts.prerelease.length > currentParts.prerelease.length;
-  }
-  return false;
-}
-
-interface LatestReleaseInfo {
-  tag: string;
-  url: string | null;
-}
-
-async function fetchLatestRelease(): Promise<LatestReleaseInfo> {
-  const response = await fetch(GITHUB_LATEST_RELEASE_URL, {
-    headers: { Accept: "application/vnd.github+json" },
-  });
-  if (!response.ok) {
-    throw new Error(`GitHub API ${response.status}`);
-  }
-  const payload = (await response.json()) as {
-    tag_name?: unknown;
-    html_url?: unknown;
-  };
-  const tag = typeof payload.tag_name === "string" ? payload.tag_name.trim() : "";
-  if (!tag) {
-    throw new Error("GitHub 响应缺少 tag_name。");
-  }
-  const url = typeof payload.html_url === "string" ? payload.html_url : null;
-  return { tag, url };
 }
 
 async function ensureMiseContext(): Promise<{ version: string } | null> {
@@ -241,6 +143,8 @@ const latestVersion = ref<string | null>(null);
 const releaseUrl = ref<string | null>(null);
 const updateLogs = ref<string[]>([]);
 const confirmingUpgrade = ref(false);
+const installSource = ref(DEFAULT_INSTALL_SOURCE);
+const upgradeCommand = ref(DEFAULT_UPGRADE_COMMAND);
 
 const updateChecksBusy = computed(() => checkingForUpdate.value || updatingMise.value);
 
@@ -255,7 +159,7 @@ const updateStatusText = computed(() => {
     return "检查当前 mise CLI 版本,并对比 GitHub 最新 release。";
   }
   if (updateAvailable.value && latestVersion.value) {
-    return `发现 ${latestVersion.value},将通过 ${INSTALL_SOURCE_LABEL} 在 GUI 内执行升级。`;
+    return `发现 ${latestVersion.value},将通过 ${installSource.value} 在 GUI 内执行升级。`;
   }
   return "当前 mise 已是最新版本。";
 });
@@ -286,30 +190,28 @@ async function checkForUpdate(preserveLogs: boolean): Promise<void> {
     updateLogs.value = [];
   }
   try {
-    let localVersion: string | null = null;
-    try {
-      localVersion = parseVersionLine(await miseApi.version()).version || null;
-    } catch {
-      localVersion = null;
-    }
-    currentVersion.value = localVersion;
-    const release = await fetchLatestRelease();
-    latestVersion.value = release.tag;
-    releaseUrl.value = release.url;
-    updateAvailable.value =
-      localVersion !== null && isDirectReleaseNewer(release.tag, localVersion);
-    if (updateAvailable.value) {
+    const info = await miseApi.checkSelfUpdate();
+    currentVersion.value = info.currentVersion || null;
+    latestVersion.value = info.latestVersion;
+    releaseUrl.value = info.releaseUrl;
+    installSource.value = info.installSource || DEFAULT_INSTALL_SOURCE;
+    upgradeCommand.value = info.upgradeCommand || DEFAULT_UPGRADE_COMMAND;
+    updateAvailable.value = info.hasUpdate;
+    if (info.hasUpdate) {
       updateLogs.value = [
-        `发现新版本:${release.tag}。`,
-        `本地版本:${localVersion ?? "未知"}。`,
+        `发现新版本:${info.latestVersion}。`,
+        `本地版本:${info.currentVersion || "未知"}。`,
         ...updateLogs.value,
       ];
       store.pushFeedback({
         level: "warning",
-        message: `发现 mise ${release.tag} 可用。`,
+        message: `发现 mise ${info.latestVersion} 可用。`,
       });
     } else {
-      updateLogs.value = [`当前已是最新版本:${localVersion ?? release.tag}。`, ...updateLogs.value];
+      updateLogs.value = [
+        `当前已是最新版本:${info.currentVersion || info.latestVersion}。`,
+        ...updateLogs.value,
+      ];
       store.pushFeedback({
         level: "healthy",
         message: "mise 已是最新版本。",
@@ -344,9 +246,10 @@ async function runSelfUpdate(): Promise<void> {
   }
   updatingMise.value = true;
   confirmingUpgrade.value = false;
-  updateLogs.value = [`$ ${SELF_UPDATE_COMMAND}`];
+  const command = upgradeCommand.value;
+  updateLogs.value = [`$ ${command}`];
   const unlisten = await onActionProgress((event) => {
-    if (event.type === "output" && event.command.includes("self-update")) {
+    if (event.type === "output" && event.command === command) {
       const output = event.output;
       if (output) {
         appendLog(output);
@@ -354,16 +257,16 @@ async function runSelfUpdate(): Promise<void> {
     }
   });
   try {
-    const result = await miseApi.runActionScript(SELF_UPDATE_COMMAND);
+    const result = await miseApi.runSelfUpdate();
     appendLog(`exit ${result.exitCode}`);
     const failure = !result.isSuccess || result.exitCode !== 0;
     const status = failure ? ("failure" as const) : ("success" as const);
     await miseApi.appendHistoryEntry({
-      command: SELF_UPDATE_COMMAND,
+      command: result.command || command,
       timestamp: formatClock(new Date()),
       detail: failure
-        ? `${SELF_UPDATE_COMMAND} 执行失败。`
-        : `已通过界面执行 ${SELF_UPDATE_COMMAND}。`,
+        ? `${result.command || command} 执行失败。`
+        : `已通过界面执行 ${result.command || command}。`,
       level: failure ? "warning" : "healthy",
       status,
       exitCode: result.exitCode,
@@ -387,9 +290,9 @@ async function runSelfUpdate(): Promise<void> {
     const detail = String(error);
     appendLog(detail);
     await miseApi.appendHistoryEntry({
-      command: SELF_UPDATE_COMMAND,
+      command,
       timestamp: formatClock(new Date()),
-      detail: "mise self-update 执行异常。",
+      detail: `${command} 执行异常。`,
       level: "warning",
       status: "failure",
       exitCode: -1,
@@ -625,7 +528,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="rounded-xl border border-line bg-panel-muted px-3 py-2.5">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-ink-2">来源</p>
-            <p class="mt-0.5 text-sm text-ink-1">{{ INSTALL_SOURCE_LABEL }}</p>
+            <p class="mt-0.5 text-sm text-ink-1">{{ installSource }}</p>
           </div>
           <div
             v-if="!updateAvailable && latestVersion !== null"
@@ -647,7 +550,7 @@ onBeforeUnmount(() => {
           >
         </div>
 
-        <CommandPreview class="mt-4" title="升级命令" :command="SELF_UPDATE_COMMAND" />
+        <CommandPreview class="mt-4" title="升级命令" :command="upgradeCommand" />
 
         <div
           v-if="confirmingUpgrade"
@@ -655,10 +558,10 @@ onBeforeUnmount(() => {
         >
           <p class="text-sm text-ink-1">
             将执行
-            <code class="font-mono">{{ SELF_UPDATE_COMMAND }}</code>
+            <code class="font-mono">{{ upgradeCommand }}</code>
             ,从 {{ currentVersion ?? "未知" }} 升级到 {{ latestVersion ?? "未知" }}。
           </p>
-          <p class="mt-1 text-sm text-ink-2">已检测到安装来源:{{ INSTALL_SOURCE_LABEL }}。</p>
+          <p class="mt-1 text-sm text-ink-2">已检测到安装来源:{{ installSource }}。</p>
           <div class="mt-3 flex justify-end gap-3">
             <button type="button" class="app-button-secondary" @click="confirmingUpgrade = false">
               取消

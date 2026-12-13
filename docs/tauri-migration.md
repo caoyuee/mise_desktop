@@ -52,3 +52,10 @@
 - 持久化路径一律走 Tauri `app_data_dir()`,不再手写平台判断(与 Flutter 版 `~/Library/Application Support/mise_gui/` 等路径等价)。
 - bundle id 沿用 `com.kaisir.miseGui`,保证数据路径连续。
 - 前端旧打包脚本保留为 `npm run legacy:*`。
+
+## P6 交付备注
+
+- **mise 自升级**:`src-tauri/src/self_update.rs` 移植 `mise_self_update_service.dart`,命令 `mise_check_self_update` / `mise_run_self_update`(复用 action 事件流)。来源检测顺序:homebrew → scoop → winget → npm → cargo → 兜底 `mise self-update --yes`;npm/cargo 为相对 Dart 的新增。版本比较与 Dart `normalizeReleaseVersion`/`compareReleaseVersions` 逐行对齐。
+- **应用自更**:`tauri-plugin-updater` + `tauri-plugin-process`(relaunch)。端点在 `src-tauri/tauri.conf.json` 的 `plugins.updater.endpoints`,**发布前把 `{REPO_OWNER}` 占位符替换为实际 GitHub org/user**;签名密钥经 CI 的 `TAURI_SIGNING_PRIVATE_KEY` 注入(`bundle.createUpdaterArtifacts: true`)。
+- 前端入口:侧边栏底部"检查应用更新"(stores/appUpdate.ts,支持 available → 下载安装 → 重启)。
+- 剩余待办(P7):CI 已就位(`.github/workflows/ci.yml` 质量门禁 + `release.yml` 三平台 tauri-action draft release);Flutter 原仓库 `mise_gui-master` 按用户指示另行处置,未删除。

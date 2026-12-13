@@ -9,6 +9,7 @@ mod process;
 mod project_scan;
 mod query;
 mod scan_directory;
+mod self_update;
 mod shellenv;
 mod version;
 
@@ -17,6 +18,8 @@ pub fn run() {
         .manage(commands::mise::MiseState::new(None))
         .manage(commands::mise::MiseConfigWatchState::new())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             commands::mise::mise_version,
             commands::mise::mise_fetch_tools,
@@ -35,6 +38,8 @@ pub fn run() {
             commands::mise::mise_windows_shim_status,
             commands::mise::mise_fetch_projects,
             commands::mise::mise_run_action_script,
+            commands::mise::mise_check_self_update,
+            commands::mise::mise_run_self_update,
             commands::mise::mise_fetch_history,
             commands::mise::mise_append_history_entry,
             commands::mise::mise_fetch_scan_directories,

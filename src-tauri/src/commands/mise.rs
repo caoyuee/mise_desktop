@@ -2,7 +2,9 @@
 //! All state lives in `MiseState` (process + query seams), so the frontend
 //! sees a stable command surface regardless of the backend implementation.
 
-use crate::action::{MiseActionProgressEvent, MiseActionResultPayload, MiseActionRunner};
+use crate::action::{
+    MiseActionProgressEvent, MiseActionProgressEventType, MiseActionResultPayload, MiseActionRunner,
+};
 use crate::config::MiseConfigService;
 use crate::config_watch::CONFIG_WATCH_EVENT;
 use crate::domain::MiseCliService;
@@ -13,10 +15,13 @@ use crate::models::{
     MiseRemoteToolVersionRef, MiseResolvedExecutableRef, ProjectRecord, ScanDirectoryRecord,
     ShellEnvironmentLoadResult, ToolRecord, WindowsShimPathStatus,
 };
-use crate::process::{LocalMiseProcess, MiseProcessApi};
+use crate::process::{
+    LocalMiseProcess, MiseCommandOutputSource, MiseOutputCallback, MiseProcessApi,
+};
 use crate::project_scan::LocalProjectScan;
 use crate::query::{LocalMiseQuery, MiseQueryApi};
 use crate::scan_directory::ScanDirectoryStore;
+use crate::self_update;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -85,6 +90,90 @@ pub async fn mise_run_action_script(
         .await
         .map(|result| result.to_payload())
         .map_err(error_message)
+}
+
+fn self_update_progress_event(
+    event_type: MiseActionProgressEventType,
+    command: &str,
+    output: Option<String>,
+    output_source: Option<MiseCommandOutputSource>,
+    exit_code: Option<i32>,
+) -> MiseActionProgressEvent {
+    MiseActionProgressEvent {
+        event_type,
+        command: command.to_string(),
+        command_index: 1,
+        total_commands: 1,
+        output,
+        output_source,
+        exit_code,
+        lockfile_cleanup_report: None,
+    }
+}
+
+/// Port of `MiseSelfUpdateService.checkForUpdate`.
+#[tauri::command]
+pub async fn mise_check_self_update(
+    state: State<'_, MiseState>,
+) -> Result<self_update::MiseSelfUpdateInfo, String> {
+    self_update::check_for_update(state.process.as_ref()).await
+}
+
+/// Port of `MiseSelfUpdateService.selfUpdate` — detects the install source,
+/// streams `mise-action-progress` events like `mise_run_action_script` and
+/// returns the run result for the history entry.
+#[tauri::command]
+pub async fn mise_run_self_update(
+    app: AppHandle,
+    state: State<'_, MiseState>,
+) -> Result<self_update::MiseSelfUpdateRunPayload, String> {
+    let runner = self_update::LocalSystemCommandRunner::new();
+    let upgrade =
+        self_update::detect_upgrade_command_for_current_install(state.process.as_ref(), &runner)
+            .await;
+
+    let _ = app.emit(
+        "mise-action-progress",
+        self_update_progress_event(
+            MiseActionProgressEventType::CommandStarted,
+            &upgrade.display_command,
+            None,
+            None,
+            None,
+        ),
+    );
+
+    let app_for_output = app.clone();
+    let command = upgrade.display_command.clone();
+    let on_output: Arc<MiseOutputCallback> = Arc::new(move |chunk| {
+        // Best-effort emission: a closed window must not fail the action.
+        let _ = app_for_output.emit(
+            "mise-action-progress",
+            self_update_progress_event(
+                MiseActionProgressEventType::Output,
+                &command,
+                Some(chunk.text.clone()),
+                Some(chunk.source),
+                None,
+            ),
+        );
+    });
+
+    let result =
+        self_update::run_upgrade(state.process.as_ref(), &runner, &upgrade, Some(on_output)).await;
+
+    let _ = app.emit(
+        "mise-action-progress",
+        self_update_progress_event(
+            MiseActionProgressEventType::CommandFinished,
+            &upgrade.display_command,
+            None,
+            None,
+            Some(result.exit_code),
+        ),
+    );
+
+    Ok(result.to_payload())
 }
 
 /// Port of `HistoryService.fetchHistory`.

@@ -70,7 +70,7 @@ impl HistoryStore {
     pub fn append_entry(&self, entry: &HistoryEntry) {
         let history_file = self.history_file();
         if let Some(parent) = history_file.parent() {
-            if let Err(_) = std::fs::create_dir_all(parent) {
+            if std::fs::create_dir_all(parent).is_err() {
                 return;
             }
         }

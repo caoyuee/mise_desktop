@@ -738,17 +738,9 @@ mod tests {
 
         fn tools_for(
             &self,
-            working_directory: &str,
+            _working_directory: &str,
         ) -> Option<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>> {
-            self.tools_in
-                .lock()
-                .unwrap()
-                .get("any")
-                .cloned()
-                .map(|tools| {
-                    let _ = working_directory;
-                    tools
-                })
+            self.tools_in.lock().unwrap().get("any").cloned()
         }
     }
 

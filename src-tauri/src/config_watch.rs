@@ -166,18 +166,18 @@ fn select_first(
     signal_receiver: &Receiver<Signal>,
     stop_receiver: &Receiver<Signal>,
 ) -> Option<LoopSignal> {
-    loop {
-        if let Ok(signal) = stop_receiver.try_recv() {
-            return match signal {
-                Signal::Stop => Some(LoopSignal::Stop),
-                Signal::Event => Some(LoopSignal::Event),
-            };
-        }
-        match signal_receiver.recv() {
-            Ok(Signal::Event) => return Some(LoopSignal::Event),
-            Ok(Signal::Stop) => return Some(LoopSignal::Stop),
-            Err(_) => return None,
-        }
+    // Drain any pending stop signal first so shutdown is never starved by a
+    // blocking recv on the event channel.
+    if let Ok(signal) = stop_receiver.try_recv() {
+        return match signal {
+            Signal::Stop => Some(LoopSignal::Stop),
+            Signal::Event => Some(LoopSignal::Event),
+        };
+    }
+    match signal_receiver.recv() {
+        Ok(Signal::Event) => Some(LoopSignal::Event),
+        Ok(Signal::Stop) => Some(LoopSignal::Stop),
+        Err(_) => None,
     }
 }
 

@@ -169,7 +169,7 @@ impl MiseConfigService {
             .map(read_file_if_exists);
 
         // A failing read (permissions, disk, …) degrades like the Dart catch.
-        if global_read.is_err() || project_read.as_ref().map_or(false, |read| read.is_err()) {
+        if global_read.is_err() || project_read.as_ref().is_some_and(|read| read.is_err()) {
             return self.fallback_workspace(&paths, project_name.as_deref());
         }
 
