@@ -3,10 +3,13 @@
 //! sees a stable command surface regardless of the backend implementation.
 
 use crate::action::{MiseActionProgressEvent, MiseActionResultPayload, MiseActionRunner};
+use crate::config::MiseConfigService;
+use crate::config_watch::CONFIG_WATCH_EVENT;
 use crate::domain::MiseCliService;
 use crate::history::HistoryStore;
 use crate::models::{
-    DashboardToolSummary, EnvironmentSignal, HistoryEntry, MiseCurrentToolRef,
+    ConfigDocumentData, ConfigProxySettingsUpdate, ConfigRuntimeSettingsUpdate, ConfigSavePreview,
+    ConfigWorkspaceData, DashboardToolSummary, EnvironmentSignal, HistoryEntry, MiseCurrentToolRef,
     MiseRemoteToolVersionRef, MiseResolvedExecutableRef, ScanDirectoryRecord,
     ShellEnvironmentLoadResult, ToolRecord, WindowsShimPathStatus,
 };
@@ -17,6 +20,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
+
+pub use crate::config_watch::MiseConfigWatchState;
 
 /// Shared application state, port of the Dart service singletons.
 pub struct MiseState {
@@ -262,4 +267,70 @@ pub async fn mise_windows_shim_status(
     state: State<'_, MiseState>,
 ) -> Result<WindowsShimPathStatus, String> {
     Ok(state.process.inspect_windows_shim_path().await)
+}
+
+/// Port of `ConfigService.fetchWorkspace` — global + project config summary.
+#[tauri::command]
+pub fn mise_fetch_config_workspace(
+    project_path: Option<String>,
+    project_config_path: Option<String>,
+    project_name: Option<String>,
+    include_project_config: Option<bool>,
+) -> ConfigWorkspaceData {
+    MiseConfigService::new().fetch_workspace(
+        project_path,
+        project_config_path,
+        project_name,
+        include_project_config.unwrap_or(false),
+    )
+}
+
+/// Port of `ConfigService.previewDocumentSave`.
+#[tauri::command]
+pub fn mise_preview_config_document_save(
+    document: ConfigDocumentData,
+    next_content: String,
+) -> ConfigSavePreview {
+    MiseConfigService::new().preview_document_save(&document, &next_content)
+}
+
+/// Port of `ConfigService.previewRuntimeSettingsSave`.
+#[tauri::command]
+pub fn mise_preview_runtime_settings_save(
+    update: ConfigRuntimeSettingsUpdate,
+) -> ConfigSavePreview {
+    MiseConfigService::new().preview_runtime_settings_save(&update)
+}
+
+/// Port of `ConfigService.previewProxySettingsSave`.
+#[tauri::command]
+pub fn mise_preview_proxy_settings_save(update: ConfigProxySettingsUpdate) -> ConfigSavePreview {
+    MiseConfigService::new().preview_proxy_settings_save(&update)
+}
+
+/// Port of `ConfigService.saveDocument` — the direct GUI write-back.
+#[tauri::command]
+pub fn mise_save_config_document(
+    document: ConfigDocumentData,
+    next_content: String,
+) -> Result<(), String> {
+    MiseConfigService::new()
+        .save_document(&document, &next_content)
+        .map_err(|error| error.to_string())
+}
+
+/// Port of `ConfigWatchService.watchPaths` — replaces the active watcher set
+/// and emits `mise-config-changed` after the 320 ms debounce settles.
+#[tauri::command]
+pub fn mise_watch_config_paths(
+    app: AppHandle,
+    state: State<'_, MiseConfigWatchState>,
+    paths: Vec<String>,
+) -> Result<(), String> {
+    state.replace(
+        paths,
+        std::sync::Arc::new(move || {
+            let _ = app.emit(CONFIG_WATCH_EVENT, ());
+        }),
+    )
 }

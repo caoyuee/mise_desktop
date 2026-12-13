@@ -1,5 +1,7 @@
 mod action;
 mod commands;
+mod config;
+mod config_watch;
 mod domain;
 mod history;
 mod models;
@@ -12,6 +14,7 @@ mod version;
 pub fn run() {
     tauri::Builder::default()
         .manage(commands::mise::MiseState::new(None))
+        .manage(commands::mise::MiseConfigWatchState::new())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             commands::mise::mise_version,
@@ -36,6 +39,12 @@ pub fn run() {
             commands::mise::mise_add_scan_directory,
             commands::mise::mise_remove_scan_directory,
             commands::mise::mise_set_scan_directory_enabled,
+            commands::mise::mise_fetch_config_workspace,
+            commands::mise::mise_preview_config_document_save,
+            commands::mise::mise_preview_runtime_settings_save,
+            commands::mise::mise_preview_proxy_settings_save,
+            commands::mise::mise_save_config_document,
+            commands::mise::mise_watch_config_paths,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

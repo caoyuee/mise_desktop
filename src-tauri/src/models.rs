@@ -643,3 +643,206 @@ mod tests {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Config workspace (P3 — port of the config classes in app_models.dart)
+// ---------------------------------------------------------------------------
+
+/// Port of `enum ConfigRuntimeSettingType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ConfigRuntimeSettingType {
+    #[default]
+    String,
+    Integer,
+    Boolean,
+}
+
+/// Port of `class ConfigItem`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigItem {
+    pub label: String,
+    pub value: String,
+    pub detail: String,
+    pub level: HealthLevel,
+    pub is_editable: bool,
+}
+
+impl ConfigItem {
+    pub fn new(
+        label: impl Into<String>,
+        value: impl Into<String>,
+        detail: impl Into<String>,
+        level: HealthLevel,
+        is_editable: bool,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            value: value.into(),
+            detail: detail.into(),
+            level,
+            is_editable,
+        }
+    }
+}
+
+/// Port of `class ConfigSectionData`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigSectionData {
+    pub title: String,
+    pub description: String,
+    pub raw_snippet: String,
+    pub items: Vec<ConfigItem>,
+}
+
+/// Port of `class ConfigDocumentData`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigDocumentData {
+    pub id: String,
+    pub title: String,
+    pub path: String,
+    pub content: String,
+    pub description: String,
+    pub command_preview: String,
+    pub exists: bool,
+}
+
+impl ConfigDocumentData {
+    /// Port of the `fileName` getter.
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
+    pub fn file_name(&self) -> String {
+        file_name_for_path(&self.path)
+    }
+}
+
+/// Port of `class ConfigRuntimeSetting`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigRuntimeSetting {
+    pub key: String,
+    pub label: String,
+    pub value: String,
+    pub default_value: String,
+    pub detail: String,
+    // `type` is a Rust keyword; the JSON key stays `type` for Dart parity.
+    #[serde(rename = "type")]
+    pub setting_type: ConfigRuntimeSettingType,
+    pub is_set: bool,
+}
+
+/// Port of `class ConfigRuntimeSettingsData`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigRuntimeSettingsData {
+    pub document: ConfigDocumentData,
+    pub settings: Vec<ConfigRuntimeSetting>,
+}
+
+/// Port of `class ConfigRuntimeSettingsUpdate`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigRuntimeSettingsUpdate {
+    pub document: ConfigDocumentData,
+    pub values: HashMap<String, Option<String>>,
+}
+
+/// Port of `class ConfigProxySetting`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigProxySetting {
+    pub key: String,
+    pub label: String,
+    pub value: String,
+    pub placeholder: String,
+    pub detail: String,
+    pub is_set: bool,
+    #[serde(default = "default_true")]
+    pub requires_uri: bool,
+}
+
+impl ConfigProxySetting {
+    pub fn new(
+        key: impl Into<String>,
+        label: impl Into<String>,
+        value: impl Into<String>,
+        placeholder: impl Into<String>,
+        detail: impl Into<String>,
+        requires_uri: bool,
+        is_set: bool,
+    ) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            value: value.into(),
+            placeholder: placeholder.into(),
+            detail: detail.into(),
+            requires_uri,
+            is_set,
+        }
+    }
+}
+
+/// Port of `class ConfigProxySettingsData`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigProxySettingsData {
+    pub document: ConfigDocumentData,
+    pub settings: Vec<ConfigProxySetting>,
+}
+
+impl ConfigProxySettingsData {
+    /// Port of the `hasProxy` getter.
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 UI.
+    pub fn has_proxy(&self) -> bool {
+        self.settings
+            .iter()
+            .any(|setting| setting.is_set && !setting.value.trim().is_empty())
+    }
+}
+
+/// Port of `class ConfigProxySettingsUpdate`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigProxySettingsUpdate {
+    pub document: ConfigDocumentData,
+    pub values: HashMap<String, Option<String>>,
+}
+
+/// Port of `class ConfigSavePreview`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigSavePreview {
+    pub document: ConfigDocumentData,
+    pub next_content: String,
+    pub diff_preview: String,
+    pub command_preview: String,
+    pub has_changes: bool,
+    pub creates_file: bool,
+}
+
+/// Port of `class ConfigWorkspaceData`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigWorkspaceData {
+    pub sections: Vec<ConfigSectionData>,
+    pub documents: Vec<ConfigDocumentData>,
+    pub runtime_settings: Option<ConfigRuntimeSettingsData>,
+    pub proxy_settings: Option<ConfigProxySettingsData>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Port of `ConfigDocumentData.fileName`'s helper: last path segment with
+/// backslashes normalized to forward slashes (Dart `split('/').last`).
+pub(crate) fn file_name_for_path(path: &str) -> String {
+    path.replace('\\', "/")
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .to_string()
+}
