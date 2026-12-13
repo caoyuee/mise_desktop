@@ -134,7 +134,7 @@ function onUpdateClick(): void {
         />
         <span class="truncate">{{ updateLabel }}</span>
       </button>
-      <p class="text-xs text-ink-3">Tauri 重构版 · v{{ appVersion ?? "1.0.0" }}</p>
+      <p class="text-xs text-ink-3">v{{ appVersion ?? "1.0.0" }}</p>
     </div>
   </aside>
 </template>

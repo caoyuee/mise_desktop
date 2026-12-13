@@ -1,4 +1,4 @@
-//! Port of `lib/services/config_watch_service.dart` (`LocalConfigWatchService`).
+//! (`LocalConfigWatchService`).
 //!
 //! Dart exposes a `Stream<void>` per caller; in Tauri the replacement surface
 //! is the `mise_watch_config_paths` command plus a `mise-config-changed`
@@ -16,7 +16,6 @@ use std::time::Duration;
 /// Event name emitted on the Tauri window after the debounce settles.
 pub const CONFIG_WATCH_EVENT: &str = "mise-config-changed";
 
-/// Port of `_debounceDelay = const Duration(milliseconds: 320)`.
 pub const CONFIG_WATCH_DEBOUNCE: Duration = Duration::from_millis(320);
 
 /// Managed watch state; at most one active session (Dart replaces the
@@ -32,7 +31,7 @@ impl MiseConfigWatchState {
         }
     }
 
-    /// Port of `watchPaths`: replaces the active watcher set. An empty list
+    /// Replaces the active watcher set. An empty list
     /// stops watching. The emit closure runs on the debounce thread once the
     /// event stream has been quiet for [`CONFIG_WATCH_DEBOUNCE`].
     pub fn replace(
@@ -81,7 +80,7 @@ impl Drop for ConfigWatchSession {
 }
 
 impl ConfigWatchSession {
-    /// Port of `_watchFile` per path plus the Dart debounce timer semantics.
+    /// Per path plus the Dart debounce timer semantics.
     pub fn spawn(
         paths: Vec<String>,
         emit: std::sync::Arc<dyn Fn() + Send + Sync>,
@@ -181,7 +180,7 @@ fn select_first(
     }
 }
 
-/// Port of `_eventMatchesTarget`: file name equality against the watch set.
+/// File name equality against the watch set.
 fn event_paths_target(path: &Path, targets: &[String]) -> bool {
     let Some(file_name) = path.file_name() else {
         return false;
@@ -195,7 +194,7 @@ fn event_paths_target(path: &Path, targets: &[String]) -> bool {
     })
 }
 
-/// Port of `_resolveWatchDirectory`: walk up from the candidate directory to
+/// Walk up from the candidate directory to
 /// the nearest existing ancestor. `None` when nothing exists (Dart keeps the
 /// initial path and the `exists()` check skips it).
 fn resolve_watch_directory(directory: &Path) -> Option<PathBuf> {

@@ -1,13 +1,7 @@
 /**
- * Pinia port of the Flutter projects feature:
- * - lib/features/projects/application/projects_provider.dart
- *   (projectsProvider / projectCoverageProvider),
- * - lib/repositories/projects_repository.dart (scan-directory CRUD +
- *   coverage snapshot),
- * - the page-level flows in
- *   lib/features/projects/presentation/projects_page.dart (debounced manual
- *   refresh with history entry, scan-directory add/remove/toggle validation,
- *   feedback copy).
+ * Pinia store for the Projects page: scan-directory management
+ * (add / remove / pause), coverage snapshot loading, debounced manual
+ * refresh with a history entry, scan-directory validation, and feedback.
  */
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
@@ -22,7 +16,6 @@ import type {
 /** Manual-rescan debounce (Dart `_refreshDebounce = Duration(seconds: 1)`). */
 const REFRESH_DEBOUNCE_MS = 1000;
 
-/** Port of the Dart `ScanDirectoryRisk` record. */
 export interface ScanDirectoryRisk {
   path: string;
   message: string;
@@ -45,7 +38,7 @@ export interface OverrideRowData {
   scanRootName: string;
 }
 
-/** Port of `_normalizeComparablePath` — backslashes to slashes, no trailing slash. */
+/** Backslashes to slashes, no trailing slash. */
 export function normalizeComparablePath(path: string): string {
   let normalized = path.replaceAll("\\", "/");
   while (normalized.endsWith("/")) {
@@ -54,21 +47,21 @@ export function normalizeComparablePath(path: string): string {
   return normalized;
 }
 
-/** Port of `_containsPath` — equality or slash-separated descendant. */
+/** Equality or slash-separated descendant. */
 export function containsPath(parent: string, child: string): boolean {
   const normalizedParent = normalizeComparablePath(parent);
   const normalizedChild = normalizeComparablePath(child);
   return normalizedChild === normalizedParent || normalizedChild.startsWith(`${normalizedParent}/`);
 }
 
-/** Port of `ScanDirectoryRecord.name` / `_OverrideRowData.scanRootName`. */
+/** / `_OverrideRowData.scanRootName`. */
 export function pathBasename(path: string): string {
   const normalized = path.replaceAll("\\", "/");
   const parts = normalized.split("/");
   return parts.length === 0 ? path : (parts[parts.length - 1] ?? path);
 }
 
-/** Port of `_normalizeRiskPath` (lowercased, trailing separators stripped). */
+/** (lowercased, trailing separators stripped). */
 function normalizeRiskPath(path: string): string {
   let normalized = path.trim().replaceAll("\\", "/");
   while (normalized.length > 1 && normalized.endsWith("/") && !/^[a-z]:\/$/i.test(normalized)) {
@@ -77,7 +70,7 @@ function normalizeRiskPath(path: string): string {
   return normalized.toLowerCase();
 }
 
-/** Port of `scanDirectoryRiskForPath` — warns before scanning huge roots. */
+/** Warns before scanning huge roots. */
 export function scanDirectoryRiskForPath(path: string): ScanDirectoryRisk | null {
   const normalized = normalizeRiskPath(path);
   if (!normalized) {
@@ -111,7 +104,6 @@ export function scanDirectoryRiskForPath(path: string): ScanDirectoryRisk | null
   return null;
 }
 
-/** Port of `ProjectToolBinding.overridesGlobal`. */
 export function bindingOverridesGlobal(binding: ProjectToolBinding): boolean {
   return (
     binding.declaredInProject &&
@@ -120,7 +112,6 @@ export function bindingOverridesGlobal(binding: ProjectToolBinding): boolean {
   );
 }
 
-/** Port of `ProjectRecord.hasOverrideRisk`. */
 export function hasOverrideRisk(project: ProjectRecord): boolean {
   return project.bindings.some(bindingOverridesGlobal);
 }
@@ -134,7 +125,7 @@ export function compareLowercase(left: string, right: string): number {
   return 0;
 }
 
-/** Port of `_buildOverrideRows` — one row per binding that overrides global. */
+/** One row per binding that overrides global. */
 function buildOverrideRows(projects: ProjectRecord[]): OverrideRowData[] {
   const rows: OverrideRowData[] = [];
   for (const project of projects) {
@@ -160,7 +151,7 @@ function buildOverrideRows(projects: ProjectRecord[]): OverrideRowData[] {
   return rows;
 }
 
-/** Best-effort port of `_normalizePath`: the backend command
+/** Best-effort
  * (`mise_add_scan_directory`) canonicalizes `~/` and relative segments, so the
  * UI only trims and strips trailing separators (keeping Windows drive roots). */
 function normalizeInputPath(path: string): string {
@@ -182,7 +173,7 @@ function toErrorMessage(cause: unknown): string {
   return typeof cause === "string" ? cause : String(cause);
 }
 
-/** Port of `isMiseCommandUnavailable` heuristics on the string error surface. */
+/** Heuristics on the string error surface. */
 function isMiseUnavailable(message: string): boolean {
   const normalized = message.toLowerCase();
   return (
@@ -194,12 +185,11 @@ function isMiseUnavailable(message: string): boolean {
   );
 }
 
-/** Port of `_formatRefreshError`. */
 function formatScanError(message: string): string {
   return isMiseUnavailable(message) ? "扫描失败：未检测到 mise CLI。" : "扫描失败，请稍后重试。";
 }
 
-/** Port of `_formatNow` — `HH:mm` timestamp for the history entry. */
+/** `HH:mm` timestamp for the history entry. */
 function formatClockNow(): string {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -237,7 +227,7 @@ export const useProjectsStore = defineStore("projects", () => {
   const projectCount = computed(() => projects.value.length);
   const overrideProjectCount = computed(() => projects.value.filter(hasOverrideRisk).length);
 
-  /** Port of `_watchPaths` — global config plus every project config file. */
+  /** Global config plus every project config file. */
   const watchPaths = computed<string[]>(() => {
     const paths = new Set<string>();
     if (homeConfigPath.value) {
@@ -271,7 +261,7 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
-  /** Loads directories + projects (port of `loadCoverageSnapshot`); throws so
+  /** Loads directories + projects; throws so
    * `refresh` can mirror the Dart error flow. */
   async function fetchCoverage(): Promise<void> {
     const nextDirectories = await miseApi.fetchScanDirectories();
@@ -307,7 +297,7 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
-  /** Port of `_handleRefresh` — guarded, debounced manual rescan. */
+  /** Guarded, debounced manual rescan. */
   async function refresh(): Promise<boolean> {
     if (scanning.value) {
       setFeedback("正在扫描目录，请稍候。");
@@ -333,7 +323,7 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
-  /** Port of `_handleAddDirectory` — validation, risk-confirm handshake and
+  /** Validation, risk-confirm handshake and
    * post-add feedback. The view renders the dialogs; the store owns the flow.
    * Note: the Dart version additionally refuses paths that do not exist on
    * disk; the web layer has no filesystem command for that check (flagged for
@@ -401,14 +391,13 @@ export const useProjectsStore = defineStore("projects", () => {
     return { kind: "added", message: "已添加扫描目录。" };
   }
 
-  /** Port of `_handleRemoveDirectory` (confirm dialog handled by the view). */
+  /** (confirm dialog handled by the view). */
   async function removeDirectory(directory: ScanDirectoryRecord): Promise<void> {
     directories.value = await miseApi.removeScanDirectory(directory.path);
     await loadCoverage({ silent: true });
     setFeedback("扫描目录已删除。");
   }
 
-  /** Port of `_handleToggleDirectory`. */
   async function toggleDirectory(directory: ScanDirectoryRecord, enabled: boolean): Promise<void> {
     directories.value = await miseApi.setScanDirectoryEnabled(directory.path, enabled);
     await loadCoverage({ silent: true });

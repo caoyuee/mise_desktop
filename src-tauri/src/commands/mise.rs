@@ -29,7 +29,7 @@ use tauri::{AppHandle, Emitter, State};
 
 pub use crate::config_watch::MiseConfigWatchState;
 
-/// Shared application state, port of the Dart service singletons.
+/// Shared application state.
 pub struct MiseState {
     process: Arc<dyn MiseProcessApi>,
     query: Arc<dyn MiseQueryApi>,
@@ -60,9 +60,9 @@ impl MiseState {
     }
 }
 
-/// Port of `MiseActionService.runScript` — streams progress as
+/// Streams progress as
 /// `mise-action-progress` window events and returns the full result.
-/// Port of `ProjectScanService.fetchProjects` — scans the enabled roots for
+/// Scans the enabled roots for
 /// mise workspaces and resolves each tool binding against the global config
 /// and live `mise ls` output run inside the workspace.
 #[tauri::command]
@@ -111,7 +111,6 @@ fn self_update_progress_event(
     }
 }
 
-/// Port of `MiseSelfUpdateService.checkForUpdate`.
 #[tauri::command]
 pub async fn mise_check_self_update(
     state: State<'_, MiseState>,
@@ -119,7 +118,7 @@ pub async fn mise_check_self_update(
     self_update::check_for_update(state.process.as_ref()).await
 }
 
-/// Port of `MiseSelfUpdateService.selfUpdate` — detects the install source,
+/// Detects the install source,
 /// streams `mise-action-progress` events like `mise_run_action_script` and
 /// returns the run result for the history entry.
 #[tauri::command]
@@ -176,25 +175,21 @@ pub async fn mise_run_self_update(
     Ok(result.to_payload())
 }
 
-/// Port of `HistoryService.fetchHistory`.
 #[tauri::command]
 pub fn mise_fetch_history(state: State<'_, MiseState>) -> Vec<HistoryEntry> {
     state.history.fetch_history()
 }
 
-/// Port of `HistoryService.appendEntry`.
 #[tauri::command]
 pub fn mise_append_history_entry(state: State<'_, MiseState>, entry: HistoryEntry) {
     state.history.append_entry(&entry);
 }
 
-/// Port of `ScanDirectoryService.fetchDirectories`.
 #[tauri::command]
 pub fn mise_fetch_scan_directories(state: State<'_, MiseState>) -> Vec<ScanDirectoryRecord> {
     state.scan_directories.fetch_directories()
 }
 
-/// Port of `ScanDirectoryService.addDirectory`.
 #[tauri::command]
 pub fn mise_add_scan_directory(
     state: State<'_, MiseState>,
@@ -203,7 +198,6 @@ pub fn mise_add_scan_directory(
     state.scan_directories.add_directory(&path)
 }
 
-/// Port of `ScanDirectoryService.removeDirectory`.
 #[tauri::command]
 pub fn mise_remove_scan_directory(
     state: State<'_, MiseState>,
@@ -212,7 +206,6 @@ pub fn mise_remove_scan_directory(
     state.scan_directories.remove_directory(&path)
 }
 
-/// Port of `ScanDirectoryService.setDirectoryEnabled`.
 #[tauri::command]
 pub fn mise_set_scan_directory_enabled(
     state: State<'_, MiseState>,
@@ -226,7 +219,7 @@ fn error_message(error: crate::process::MiseProcessError) -> String {
     error.to_string()
 }
 
-/// Port of the P0 `mise_version` smoke command (kept for the version chip).
+/// Smoke command returning the mise version (kept for the version chip).
 #[tauri::command]
 pub async fn mise_version(state: State<'_, MiseState>) -> Result<String, String> {
     let result = state
@@ -237,7 +230,7 @@ pub async fn mise_version(state: State<'_, MiseState>) -> Result<String, String>
     Ok(result.stdout.trim().to_string())
 }
 
-/// Port of `MiseCliService.fetchTools` + hydration of every tool.
+/// + hydration of every tool.
 #[tauri::command]
 pub async fn mise_fetch_tools(state: State<'_, MiseState>) -> Result<Vec<ToolRecord>, String> {
     let tools = state.service.fetch_tools().await.map_err(error_message)?;
@@ -248,7 +241,7 @@ pub async fn mise_fetch_tools(state: State<'_, MiseState>) -> Result<Vec<ToolRec
     Ok(hydrated)
 }
 
-/// Port of `MiseCliService.hydrateToolRemoteState` for one tool record.
+/// For one tool record.
 #[tauri::command]
 pub async fn mise_hydrate_tool(
     state: State<'_, MiseState>,
@@ -257,7 +250,6 @@ pub async fn mise_hydrate_tool(
     Ok(state.service.hydrate_tool_remote_state(tool).await)
 }
 
-/// Port of `MiseCliService.fetchEnvironmentSignals`.
 #[tauri::command]
 pub async fn mise_environment_signals(
     state: State<'_, MiseState>,
@@ -265,7 +257,6 @@ pub async fn mise_environment_signals(
     Ok(state.service.fetch_environment_signals().await)
 }
 
-/// Port of `MiseCliService.fetchDashboardToolSummary`.
 #[tauri::command]
 pub async fn mise_dashboard_tool_summary(
     state: State<'_, MiseState>,
@@ -273,7 +264,6 @@ pub async fn mise_dashboard_tool_summary(
     Ok(state.service.fetch_dashboard_tool_summary().await)
 }
 
-/// Port of `MiseQueryService.fetchCurrentTools`.
 #[tauri::command]
 pub async fn mise_current_tools(
     state: State<'_, MiseState>,
@@ -285,19 +275,16 @@ pub async fn mise_current_tools(
         .map_err(error_message)
 }
 
-/// Port of `MiseQueryService.fetchOutdated`.
 #[tauri::command]
 pub async fn mise_outdated(state: State<'_, MiseState>) -> Result<BTreeMap<String, Value>, String> {
     state.query.fetch_outdated().await.map_err(error_message)
 }
 
-/// Port of `MiseQueryService.fetchSettings`.
 #[tauri::command]
 pub async fn mise_settings(state: State<'_, MiseState>) -> Result<Value, String> {
     state.query.fetch_settings().await.map_err(error_message)
 }
 
-/// Port of `MiseQueryService.fetchEnvironment`.
 #[tauri::command]
 pub async fn mise_environment(
     state: State<'_, MiseState>,
@@ -305,7 +292,6 @@ pub async fn mise_environment(
     state.query.fetch_environment().await.map_err(error_message)
 }
 
-/// Port of `MiseQueryService.fetchExecutable`.
 #[tauri::command]
 pub async fn mise_which(
     state: State<'_, MiseState>,
@@ -318,7 +304,6 @@ pub async fn mise_which(
         .map_err(error_message)
 }
 
-/// Port of `MiseQueryService.fetchShellExecutable`.
 #[tauri::command]
 pub async fn mise_shell_which(
     state: State<'_, MiseState>,
@@ -331,7 +316,6 @@ pub async fn mise_shell_which(
         .map_err(error_message)
 }
 
-/// Port of `MiseQueryService.fetchRemoteVersions`.
 #[tauri::command]
 pub async fn mise_ls_remote(
     state: State<'_, MiseState>,
@@ -344,7 +328,6 @@ pub async fn mise_ls_remote(
         .map_err(error_message)
 }
 
-/// Port of `MiseProcessService.inspectShellEnvironment`.
 #[tauri::command]
 pub async fn mise_shell_environment(
     state: State<'_, MiseState>,
@@ -352,7 +335,6 @@ pub async fn mise_shell_environment(
     Ok(state.process.inspect_shell_environment().await)
 }
 
-/// Port of `MiseProcessService.resolveExecutablePath`.
 #[tauri::command]
 pub async fn mise_executable_path(state: State<'_, MiseState>) -> Result<Value, String> {
     let path = state.process.resolve_executable_path().await;
@@ -365,7 +347,6 @@ pub async fn mise_executable_path(state: State<'_, MiseState>) -> Result<Value, 
     }))
 }
 
-/// Port of `MiseProcessService.inspectWindowsShimPath`.
 #[tauri::command]
 pub async fn mise_windows_shim_status(
     state: State<'_, MiseState>,
@@ -373,7 +354,7 @@ pub async fn mise_windows_shim_status(
     Ok(state.process.inspect_windows_shim_path().await)
 }
 
-/// Port of `ConfigService.fetchWorkspace` — global + project config summary.
+/// Global + project config summary.
 #[tauri::command]
 pub fn mise_fetch_config_workspace(
     project_path: Option<String>,
@@ -389,7 +370,6 @@ pub fn mise_fetch_config_workspace(
     )
 }
 
-/// Port of `ConfigService.previewDocumentSave`.
 #[tauri::command]
 pub fn mise_preview_config_document_save(
     document: ConfigDocumentData,
@@ -398,7 +378,6 @@ pub fn mise_preview_config_document_save(
     MiseConfigService::new().preview_document_save(&document, &next_content)
 }
 
-/// Port of `ConfigService.previewRuntimeSettingsSave`.
 #[tauri::command]
 pub fn mise_preview_runtime_settings_save(
     update: ConfigRuntimeSettingsUpdate,
@@ -406,13 +385,12 @@ pub fn mise_preview_runtime_settings_save(
     MiseConfigService::new().preview_runtime_settings_save(&update)
 }
 
-/// Port of `ConfigService.previewProxySettingsSave`.
 #[tauri::command]
 pub fn mise_preview_proxy_settings_save(update: ConfigProxySettingsUpdate) -> ConfigSavePreview {
     MiseConfigService::new().preview_proxy_settings_save(&update)
 }
 
-/// Port of `ConfigService.saveDocument` — the direct GUI write-back.
+/// The direct GUI write-back.
 #[tauri::command]
 pub fn mise_save_config_document(
     document: ConfigDocumentData,
@@ -423,7 +401,7 @@ pub fn mise_save_config_document(
         .map_err(|error| error.to_string())
 }
 
-/// Port of `ConfigWatchService.watchPaths` — replaces the active watcher set
+/// Replaces the active watcher set
 /// and emits `mise-config-changed` after the 320 ms debounce settles.
 #[tauri::command]
 pub fn mise_watch_config_paths(

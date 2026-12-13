@@ -1,10 +1,7 @@
 /**
- * Pinia store for the Dashboard page.
- * Port of the Dart `dashboardProvider` (features/dashboard/application/
- * dashboard_provider.dart) plus `DashboardRepository.loadDashboard`
- * (lib/repositories/dashboard_repository.dart) and the page-level refresh
- * orchestration of dashboard_page.dart: 1s manual debounce, silent 5s auto
- * refresh, and snackbar feedback (rendered as an InlineNoticeBar notice).
+ * Pinia store for the Dashboard page: summary metrics, mise self-update
+ * panel state, recent history, 1s manual refresh debounce, silent 5s auto
+ * refresh, and notice feedback (rendered as an InlineNoticeBar notice).
  */
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
@@ -17,7 +14,6 @@ import {
   type ProjectToolBinding,
 } from "../lib/mise";
 
-/** Port of the Dart `SummaryMetric`. */
 export interface SummaryMetric {
   label: string;
   value: string;
@@ -26,7 +22,7 @@ export interface SummaryMetric {
 }
 
 /**
- * Port of the Dart `DashboardSnapshot`. The Dart fields `signals` /
+ * The Dart fields `signals` /
  * `riskHighlights` are always empty in the dashboard repository and stay
  * unported; `history` carries the full list so the “查看全部” toggle can
  * expand inline (the Dart original opens a dialog).
@@ -53,7 +49,7 @@ interface MiseVersionMetric {
   level: HealthLevel;
 }
 
-/** Port of Dart `isMiseCommandUnavailable`, aligned with AsyncStateView. */
+/** Heuristic for mise command-unavailable errors (aligned with AsyncStateView). */
 function isMiseUnavailableError(error: unknown): boolean {
   const normalized = String(error).toLowerCase();
   return (
@@ -97,7 +93,7 @@ function detectSystemLabel(userAgent: string): string {
 }
 
 /**
- * Frontend best-effort port of the Dart OS probes (sw_vers / uname / sysctl /
+ * Frontend best-effort
  * /proc + df). The webview cannot reach those, so the card keeps the same
  * caption shape (“<arch> 架构”) with whatever the browser reports.
  */
@@ -142,7 +138,6 @@ async function resolveSystemInfo(): Promise<{
   return { label, caption: captionParts.join("\n") };
 }
 
-/** Port of `DashboardRepository._loadMiseVersionInfo` parsing. */
 function parseMiseVersionLine(raw: string): { version: string; detail: string } {
   const firstLine =
     raw
@@ -174,7 +169,6 @@ async function loadMiseVersionInfo(): Promise<MiseVersionMetric> {
   }
 }
 
-/** Port of the Dart `ProjectToolBinding.overridesGlobal` getter. */
 function bindingOverridesGlobal(binding: ProjectToolBinding): boolean {
   return (
     binding.declaredInProject &&
@@ -183,7 +177,7 @@ function bindingOverridesGlobal(binding: ProjectToolBinding): boolean {
   );
 }
 
-/** Line-for-line port of `DashboardRepository.loadDashboard` metric labels. */
+/** Line-for-line.loadDashboard` metric labels. */
 function buildDashboardMetrics(
   toolSummary: DashboardToolSummary,
   projects: ProjectRecord[],
@@ -295,7 +289,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
     feedback.value = null;
   }
 
-  /** Port of `DashboardRepository.loadDashboard` (parallel fetches). */
+  /** (parallel fetches). */
   async function loadDashboard(): Promise<void> {
     const isFirstLoad = !everLoaded;
     const sequence = ++loadSequence;
@@ -337,7 +331,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
     }
   }
 
-  /** Port of `_refreshDashboard` (silent = background auto refresh). */
+  /** (silent = background auto refresh). */
   async function refreshDashboard(options: { silent: boolean }): Promise<void> {
     if (options.silent) {
       if (refreshing.value || backgroundRefreshing.value) {
@@ -371,7 +365,7 @@ export const useDashboardStore = defineStore("dashboard", () => {
     }
   }
 
-  /** Port of `_handleRefresh` (in-flight guard + 1s debounce). */
+  /** (in-flight guard + 1s debounce). */
   async function handleRefresh(): Promise<void> {
     if (refreshing.value) {
       pushFeedback({ level: "info", message: "正在刷新环境数据,请稍候。" });

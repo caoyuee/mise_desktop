@@ -1,4 +1,4 @@
-//! Port of `lib/services/project_scan_service.dart` (`LiveProjectScanService`).
+//! (`LiveProjectScanService`).
 //!
 //! BFS-scans every enabled scan root for mise workspace configs
 //! (`mise.toml`, local variants, `.tool-versions`, single-tool version
@@ -72,7 +72,7 @@ impl LocalProjectScan {
         self
     }
 
-    /// Port of `fetchProjects`. All failures degrade to empty output or
+    /// All failures degrade to empty output or
     /// per-project skips, mirroring the Dart try/catch layers.
     pub async fn fetch_projects(&self, directories: &[ScanDirectoryRecord]) -> Vec<ProjectRecord> {
         let active_directories: Vec<&ScanDirectoryRecord> = directories
@@ -110,7 +110,7 @@ impl LocalProjectScan {
         projects
     }
 
-    /// Port of `_discoverWorkspaceConfigs`: bounded BFS over the root.
+    /// Bounded BFS over the root.
     fn discover_workspace_configs(&self, root_path: &str) -> Vec<DiscoveredProjectConfig> {
         let root_directory = PathBuf::from(root_path);
         if !root_directory.is_dir() {
@@ -178,7 +178,7 @@ impl LocalProjectScan {
         ordered
     }
 
-    /// Port of `_buildProjectRecord`. `None` mirrors the Dart catch/skip.
+    /// `None` mirrors the Dart catch/skip.
     async fn build_project_record(
         &self,
         config: &DiscoveredProjectConfig,
@@ -314,7 +314,7 @@ impl LocalProjectScan {
     }
 }
 
-/// Port of `_collapseOverlappingRoots`: shallowest roots first; a root
+/// Shallowest roots first; a root
 /// already covered by a kept root is dropped.
 fn collapse_overlapping_roots<'a>(
     directories: &[&'a ScanDirectoryRecord],
@@ -338,7 +338,7 @@ fn collapse_overlapping_roots<'a>(
     kept
 }
 
-/// Port of `_discoverProjectConfig` — first-match workspace config files.
+/// First-match workspace config files.
 fn discover_project_config(directory: &Path) -> Option<DiscoveredProjectConfig> {
     let mut paths: Vec<String> = Vec::new();
 
@@ -372,7 +372,6 @@ fn discover_project_config(directory: &Path) -> Option<DiscoveredProjectConfig> 
     })
 }
 
-/// Port of `_describeScanIssue`.
 fn describe_scan_issue(error: &MiseProcessError) -> String {
     if error.stderr.to_lowercase().contains("not trusted") {
         return "这个项目的配置文件还没有被 mise trust，当前按文件声明展示版本。".to_string();
@@ -380,7 +379,6 @@ fn describe_scan_issue(error: &MiseProcessError) -> String {
     "暂时无法解析 mise 的生效版本，已按项目文件里的声明继续展示。".to_string()
 }
 
-/// Port of `_buildNotes`.
 fn build_notes(
     declared_tools: usize,
     overrides: usize,
@@ -403,7 +401,7 @@ fn build_notes(
     }
 }
 
-/// Port of `_formatLastScan`: newest config mtime, humanized elapsed time,
+/// Newest config mtime, humanized elapsed time,
 /// `'最近'` when any stat fails.
 fn format_last_scan(paths: &[String]) -> String {
     let mut modified_times: Vec<std::time::SystemTime> = Vec::new();
@@ -431,7 +429,7 @@ fn format_last_scan(paths: &[String]) -> String {
     }
 }
 
-/// Port of `_extractSection` (same as the config service variant).
+/// (same as the config service variant).
 fn extract_section(content: Option<&str>, section_name: &str) -> Option<String> {
     let content = content?;
     if content.trim().is_empty() {
@@ -465,8 +463,8 @@ fn extract_section(content: Option<&str>, section_name: &str) -> Option<String> 
     Some(buffer.join("\n").trim_end().to_string())
 }
 
-/// Port of the project-scan `_parseAssignments`: strips ALL double quotes
-/// from keys and values (unlike the config service's paired-quote stripper).
+/// Project-scan assignment parser: strips ALL double quotes from keys
+/// and values (unlike the config service's paired-quote stripper).
 fn parse_assignments(section: Option<&str>) -> HashMap<String, String> {
     let Some(section) = section else {
         return HashMap::new();
@@ -494,7 +492,7 @@ fn parse_assignments(section: Option<&str>) -> HashMap<String, String> {
     result
 }
 
-/// Port of `_parseProjectAssignments`: first path wins per key
+/// First path wins per key
 /// (`putIfAbsent` over `config.paths` order).
 fn parse_project_assignments(contents: &BTreeMap<String, String>) -> HashMap<String, String> {
     let mut assignments = HashMap::new();
@@ -506,7 +504,6 @@ fn parse_project_assignments(contents: &BTreeMap<String, String>) -> HashMap<Str
     assignments
 }
 
-/// Port of `_parseProjectAssignmentSources`.
 fn parse_project_assignment_sources(
     contents: &BTreeMap<String, String>,
 ) -> HashMap<String, String> {
@@ -519,7 +516,7 @@ fn parse_project_assignment_sources(
     sources
 }
 
-/// Port of `_parseAssignmentsForPath`: dispatches on the file type.
+/// Dispatches on the file type.
 fn parse_assignments_for_path(path: &str, content: &str) -> HashMap<String, String> {
     let file_name = basename(path);
     if WORKSPACE_CONFIG_NAMES.contains(&file_name.as_str()) {
@@ -541,7 +538,7 @@ fn parse_assignments_for_path(path: &str, content: &str) -> HashMap<String, Stri
     HashMap::new()
 }
 
-/// Port of `_parseToolVersions`: `tool version [ref]` lines, inline comments
+/// `tool version [ref]` lines, inline comments
 /// stripped, first occurrence wins per tool.
 fn parse_tool_versions(content: &str) -> HashMap<String, String> {
     let mut result = HashMap::new();
@@ -564,7 +561,7 @@ fn parse_tool_versions(content: &str) -> HashMap<String, String> {
     result
 }
 
-/// Port of `_parseSingleVersionFile`: first non-comment line.
+/// First non-comment line.
 fn parse_single_version_file(content: &str, tool: &str) -> Option<String> {
     for line in content.split('\n') {
         let version = strip_inline_comment(line).trim();
@@ -576,7 +573,6 @@ fn parse_single_version_file(content: &str, tool: &str) -> Option<String> {
     None
 }
 
-/// Port of `_stripInlineComment`.
 fn strip_inline_comment(line: &str) -> &str {
     match line.find('#') {
         Some(index) => &line[..index],
@@ -584,7 +580,7 @@ fn strip_inline_comment(line: &str) -> &str {
     }
 }
 
-/// Port of `_formatSource` for active versions reported by mise itself.
+/// For active versions reported by mise itself.
 fn format_source(source_path: Option<String>, workspace_config_path: &str) -> String {
     let Some(source_path) = source_path.filter(|path| !path.is_empty()) else {
         return "继承".to_string();
@@ -598,7 +594,6 @@ fn format_source(source_path: Option<String>, workspace_config_path: &str) -> St
     "解析结果".to_string()
 }
 
-/// Port of `_formatProjectSource`.
 fn format_project_source(source_path: Option<String>) -> String {
     let Some(source_path) = source_path.filter(|path| !path.is_empty()) else {
         return "项目".to_string();
@@ -610,7 +605,6 @@ fn format_project_source(source_path: Option<String>) -> String {
     format!("项目 {file_name}")
 }
 
-/// Port of `_normalizeToolName`.
 fn normalize_tool_name(tool: &str) -> String {
     let trimmed = tool.trim().to_lowercase();
     match trimmed.as_str() {
@@ -620,7 +614,7 @@ fn normalize_tool_name(tool: &str) -> String {
     }
 }
 
-/// Port of `_normalizeVersionForTool`: node's leading `v` is dropped.
+/// Node's leading `v` is dropped.
 fn normalize_version_for_tool(tool: &str, version: &str) -> String {
     let trimmed = version.trim();
     if tool == "node"
@@ -637,7 +631,6 @@ fn normalize_version_for_tool(tool: &str, version: &str) -> String {
     trimmed.to_string()
 }
 
-/// Port of `_resolveEnvironment`.
 fn resolve_environment<'a>(tools: impl IntoIterator<Item = &'a String>) -> String {
     let tool_set: BTreeSet<&String> = tools.into_iter().collect();
     let has = |tool: &str| tool_set.iter().any(|entry| entry.as_str() == tool);
@@ -656,7 +649,6 @@ fn resolve_environment<'a>(tools: impl IntoIterator<Item = &'a String>) -> Strin
     }
 }
 
-/// Port of `_basename`.
 pub(crate) fn basename(path: &str) -> String {
     let normalized = path.replace('\\', "/");
     normalized
@@ -667,19 +659,16 @@ pub(crate) fn basename(path: &str) -> String {
         .to_string()
 }
 
-/// Port of `_containsPath`.
 fn contains_path(parent: &str, child: &str) -> bool {
     let parent = normalize_comparable_path(parent);
     let child = normalize_comparable_path(child);
     child == parent || child.starts_with(&format!("{parent}/"))
 }
 
-/// Port of `_normalizeComparablePath`.
 fn normalize_comparable_path(path: &str) -> String {
     path.replace('\\', "/").trim_end_matches('/').to_string()
 }
 
-/// Port of `_pathDepth`.
 fn path_depth(path: &str) -> usize {
     normalize_comparable_path(path)
         .split('/')
@@ -687,7 +676,7 @@ fn path_depth(path: &str) -> usize {
         .count()
 }
 
-/// Port of `_readFileIfExists` (Ok(None) for missing files).
+/// (Ok(None) for missing files).
 fn read_file_if_exists(path: &str) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }

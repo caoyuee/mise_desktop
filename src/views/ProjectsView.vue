@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
- * Vue port of lib/features/projects/presentation/projects_page.dart —
  * 项目覆盖 page: scan-directory management (add / remove / pause), manual
- * rescan with progress, per-directory scan summaries, project details and the
- * global-version overrides table. All Chinese copy mirrors the Dart original.
+ * rescan with progress, per-directory scan summaries, project details and
+ * the global-version overrides table.
  */
 import { computed, h, onBeforeUnmount, ref, watch } from "vue";
 import type { FunctionalComponent } from "vue";
@@ -86,7 +85,7 @@ const AppIcon: FunctionalComponent<{ name: IconName }> = ({ name }) =>
   );
 
 // ---------------------------------------------------------------------------
-// Scan-directory summary (port of `_DirectoryScanSummary`).
+// Scan-directory summary.
 // ---------------------------------------------------------------------------
 
 type DirectorySummaryLevel = "info" | "healthy" | "warning";
@@ -159,7 +158,7 @@ interface DirectoryCard {
   summary: DirectoryScanSummary;
 }
 
-/** Port of `_ScanDirectoriesPanel` — projects grouped per scan directory. */
+/** Projects grouped per scan directory. */
 const directoryCards = computed<DirectoryCard[]>(() =>
   store.directories.map((directory) => {
     const projects = store.projects
@@ -176,7 +175,7 @@ const directoryCards = computed<DirectoryCard[]>(() =>
   }),
 );
 
-/** Port of `_watchPaths` — Dart watches `$HOME/.config/mise/config.toml` too;
+/** Dart watches `$HOME/.config/mise/config.toml` too;
  * the web layer discovers HOME best-effort inside the store. */
 const expandedDirectories = ref<Set<string>>(new Set());
 const addDialogOpen = ref(false);
@@ -313,7 +312,7 @@ function toggleExpanded(path: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// Lifecycle: initial load + config-watcher auto refresh (port of
+// Lifecycle: initial load + config-watcher auto refresh (
 // `_ProjectsAutoRefresh`).
 // ---------------------------------------------------------------------------
 
@@ -349,7 +348,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="flex flex-col gap-5">
-    <!-- Page header (port of AppPageScaffold title/description/actions). -->
+    <!-- Page header. -->
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0">
         <h2 class="app-heading text-xl text-ink-1">项目覆盖</h2>
@@ -455,7 +454,7 @@ onBeforeUnmount(() => {
                   </span>
                 </div>
 
-                <!-- Directory summary banner (port of `_DirectorySummaryBanner`). -->
+                <!-- Directory summary banner. -->
                 <div
                   class="mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5"
                   :style="summaryBannerStyle(card.summary)"
@@ -469,7 +468,7 @@ onBeforeUnmount(() => {
                   </p>
                 </div>
 
-                <!-- Per-directory project details (port of `_DirectoryProjectDetails`). -->
+                <!-- Per-directory project details. -->
                 <div
                   v-if="card.projectCount > 0"
                   class="mt-2.5 overflow-hidden rounded-xl border border-line/30 bg-panel-raised/15"
@@ -632,7 +631,7 @@ onBeforeUnmount(() => {
             </div>
             <div v-else class="mt-[18px] overflow-x-auto">
               <div class="min-w-[980px]">
-                <!-- Overrides table header (port of `_OverridesTableHeader`). -->
+                <!-- Overrides table header. -->
                 <div
                   class="grid grid-cols-[260px_120px_170px_170px_260px] gap-x-2 rounded-2xl border border-line bg-bg-soft/80 px-3.5 py-3 text-xs font-bold text-ink-2"
                 >
@@ -643,7 +642,7 @@ onBeforeUnmount(() => {
                   <span>扫描目录</span>
                 </div>
                 <div class="mt-3 flex flex-col gap-3">
-                  <!-- Row (port of `_OverridesTableRow`). -->
+                  <!-- Row. -->
                   <div
                     v-for="row in store.overrideRows"
                     :key="`${row.projectPath}:${row.tool}`"
@@ -674,7 +673,7 @@ onBeforeUnmount(() => {
     </AsyncStateView>
 
     <Teleport to="body">
-      <!-- 添加扫描目录 (port of `_AddScanDirectoryDialog`). -->
+      <!-- 添加扫描目录. -->
       <div
         v-if="addDialogOpen"
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
@@ -721,7 +720,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 确认扫描范围 (port of `_confirmRiskyScanDirectory`). -->
+      <!-- 确认扫描范围. -->
       <div
         v-if="riskDialog"
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"
@@ -758,7 +757,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 删除扫描目录 (port of `_handleRemoveDirectory` dialog). -->
+      <!-- 删除扫描目录. -->
       <div
         v-if="removeDialog"
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-6"

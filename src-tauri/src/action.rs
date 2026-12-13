@@ -1,4 +1,3 @@
-//! Port of `lib/services/mise_action_service.dart`.
 //!
 //! Runs GUI actions as sequences of `mise` CLI commands with streaming
 //! progress events, and cleans up stale mise lockfiles after failed
@@ -23,13 +22,11 @@ pub type ActionProgressCallback = Arc<dyn Fn(&MiseActionProgressEvent) + Send + 
 // Lockfile cleanup (MiseLockfileSnapshot / Report / Cleaner)
 // ---------------------------------------------------------------------------
 
-/// Port of `class MiseLockfileSnapshot`.
 #[derive(Debug, Clone, Default)]
 pub struct MiseLockfileSnapshot {
     modified_at_by_path: HashMap<String, SystemTime>,
 }
 
-/// Port of `class MiseLockfileCleanupReport`.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MiseLockfileCleanupReport {
@@ -51,14 +48,12 @@ impl MiseLockfileCleanupReport {
         }
     }
 
-    /// Port of `hasFindings`.
     pub fn has_findings(&self) -> bool {
         !self.removed_paths.is_empty()
             || !self.failed_paths.is_empty()
             || !self.detected_paths.is_empty()
     }
 
-    /// Port of `detail`.
     #[allow(dead_code)] // P5: rendered by the action result sheet (Dart parity).
     pub fn detail(&self) -> Option<String> {
         if !self.has_findings() {
@@ -97,7 +92,7 @@ impl MiseLockfileCleanupReport {
     }
 }
 
-/// Port of `_shellEscape` (single-quote POSIX escaping).
+/// (single-quote POSIX escaping).
 fn shell_escape(value: &str) -> String {
     if value.is_empty() {
         return "''".to_string();
@@ -105,7 +100,7 @@ fn shell_escape(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\"'\"'"))
 }
 
-/// Port of `class MiseLockfileCleaner`. `lockfile_directories` overrides the
+/// `lockfile_directories` overrides the
 /// platform-default directories (used by tests and future settings).
 #[derive(Debug, Clone, Default)]
 pub struct MiseLockfileCleaner {
@@ -120,7 +115,6 @@ impl MiseLockfileCleaner {
         }
     }
 
-    /// Port of `capture()`.
     pub fn capture(&self) -> MiseLockfileSnapshot {
         let mut modified_at_by_path: HashMap<String, SystemTime> = HashMap::new();
         for directory_path in self.resolved_lockfile_directories() {
@@ -148,7 +142,6 @@ impl MiseLockfileCleaner {
         }
     }
 
-    /// Port of `cleanupAfterFailedAction`.
     pub fn cleanup_after_failed_action(
         &self,
         snapshot: &MiseLockfileSnapshot,
@@ -195,7 +188,6 @@ impl MiseLockfileCleaner {
         MiseLockfileCleanupReport::new(removed_paths, failed_paths, detected_paths)
     }
 
-    /// Port of `_findNewOrChangedLockfiles`.
     fn find_new_or_changed_lockfiles(&self, snapshot: &MiseLockfileSnapshot) -> Vec<String> {
         let mut paths = Vec::new();
         for directory_path in self.resolved_lockfile_directories() {
@@ -227,7 +219,6 @@ impl MiseLockfileCleaner {
         paths
     }
 
-    /// Port of `_extractLockfilePaths`.
     fn extract_lockfile_paths(&self, output: &str) -> Vec<String> {
         // Dart: RegExp(r'(?:^|\s)(~?[^\s`"]*[/\\]mise[/\\]lockfiles[/\\][A-Za-z0-9._-]+)', caseSensitive: false)
         let matcher =
@@ -247,7 +238,6 @@ impl MiseLockfileCleaner {
         paths
     }
 
-    /// Port of `_resolvedLockfileDirectories`.
     fn resolved_lockfile_directories(&self) -> Vec<String> {
         if let Some(directories) = &self.lockfile_directories {
             return directories.clone();
@@ -293,7 +283,7 @@ impl MiseLockfileCleaner {
     }
 }
 
-/// Port of `_joinPath` (keeps Dart's exact separator semantics).
+/// (keeps Dart's exact separator semantics).
 fn join_path(parent: &str, child: &str) -> String {
     if parent.ends_with('/') || parent.ends_with('\\') {
         format!("{parent}{child}")
@@ -304,7 +294,7 @@ fn join_path(parent: &str, child: &str) -> String {
     }
 }
 
-/// Port of `_expandHome` (only a literal `~/` prefix expands).
+/// (only a literal `~/` prefix expands).
 fn expand_home(path: &str) -> String {
     let home = std::env::var("HOME").ok().filter(|value| !value.is_empty());
     expand_home_with_home(path, home.as_deref())
@@ -322,7 +312,6 @@ fn expand_home_with_home(path: &str, home: Option<&str>) -> String {
     format!("{home}/{}", &path[2..])
 }
 
-/// Port of `_isSafeLockfilePath`.
 fn is_safe_lockfile_path(path: &str) -> bool {
     let normalized = path.replace('\\', "/").to_lowercase();
     normalized.contains("/mise/lockfiles/")
@@ -334,7 +323,7 @@ fn is_safe_lockfile_path(path: &str) -> bool {
 // Action execution (ExecutedMiseCommand / MiseActionResult / runner)
 // ---------------------------------------------------------------------------
 
-/// Port of `class ExecutedMiseCommand`. `duration` stays a `Duration`
+/// `duration` stays a `Duration`
 /// internally; the serialized payload exposes `durationMs`.
 #[derive(Debug, Clone)]
 pub struct ExecutedMiseCommand {
@@ -382,12 +371,10 @@ pub struct MiseActionResult {
 }
 
 impl MiseActionResult {
-    /// Port of `isSuccess`.
     pub fn is_success(&self) -> bool {
         !self.commands.is_empty() && self.commands.iter().all(|item| item.exit_code == 0)
     }
 
-    /// Port of `exitCode`.
     pub fn exit_code(&self) -> i32 {
         self.commands
             .last()
@@ -395,14 +382,13 @@ impl MiseActionResult {
             .unwrap_or(-1)
     }
 
-    /// Port of `duration`.
     pub fn duration(&self) -> Duration {
         self.commands
             .iter()
             .fold(Duration::ZERO, |total, item| total + item.duration)
     }
 
-    /// Port of `stdout` (joined `$ command\n<output>` blocks).
+    /// (joined `$ command\n<output>` blocks).
     pub fn stdout(&self) -> String {
         self.commands
             .iter()
@@ -412,7 +398,6 @@ impl MiseActionResult {
             .join("\n\n")
     }
 
-    /// Port of `stderr`.
     pub fn stderr(&self) -> String {
         self.commands
             .iter()
@@ -422,12 +407,11 @@ impl MiseActionResult {
             .join("\n\n")
     }
 
-    /// Port of `stdoutSnippet` (last non-empty command, first 3 lines).
+    /// (last non-empty command, first 3 lines).
     pub fn stdout_snippet(&self) -> Option<String> {
         self.snippet(|item| &item.stdout)
     }
 
-    /// Port of `stderrSnippet`.
     pub fn stderr_snippet(&self) -> Option<String> {
         self.snippet(|item| &item.stderr)
     }
@@ -468,7 +452,7 @@ impl MiseActionResult {
     }
 }
 
-/// Port of `enum MiseActionProgressEventType`. Serialized to the exact Dart
+/// Serialized to the exact Dart
 /// enum names via camelCase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -479,7 +463,7 @@ pub enum MiseActionProgressEventType {
     LockfileCleanup,
 }
 
-/// Port of `class MiseActionProgressEvent` (`type` is a reserved Rust word,
+/// (`type` is a reserved Rust word,
 /// hence the rename).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -495,7 +479,6 @@ pub struct MiseActionProgressEvent {
     pub lockfile_cleanup_report: Option<MiseLockfileCleanupReport>,
 }
 
-/// Port of `LocalMiseActionService`.
 pub struct MiseActionRunner {
     process: Arc<dyn MiseProcessApi>,
     lockfile_cleaner: MiseLockfileCleaner,
@@ -516,7 +499,6 @@ impl MiseActionRunner {
         self
     }
 
-    /// Port of `runScript`.
     pub async fn run_script(
         &self,
         script: &str,
@@ -635,7 +617,7 @@ impl MiseActionRunner {
     }
 }
 
-/// Port of `_parseScriptCommands` (trim, drop blanks and `#` comments).
+/// (trim, drop blanks and `#` comments).
 pub fn parse_script_commands(script: &str) -> Vec<String> {
     script
         .lines()
@@ -645,7 +627,7 @@ pub fn parse_script_commands(script: &str) -> Vec<String> {
         .collect()
 }
 
-/// Port of `_parseArguments`: regex `[^\s"']+|"([^"]*)"|'([^']*)' ` applied
+/// Regex `[^\s"']+|"([^"]*)"|'([^']*)' ` applied
 /// over `input + ' '` (note the trailing space inside the Dart pattern).
 pub fn parse_arguments(input: &str) -> Vec<String> {
     let pattern = Regex::new(r#"[^\s"']+|"([^"]*)"|'([^']*)' "#).expect("argument regex");

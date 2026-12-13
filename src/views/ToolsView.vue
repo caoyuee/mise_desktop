@@ -63,7 +63,7 @@ onMounted(() => {
 });
 
 // ---------------------------------------------------------------------------
-// Presentation helpers (port of tools_page.dart widgets' derived values)
+// Presentation helpers
 // ---------------------------------------------------------------------------
 
 function levelColor(level: HealthLevel): string {
@@ -162,7 +162,7 @@ function canRetryRemoteNotice(tool: ToolRecord, notice: InlineNotice): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Action preview builders (port of tools_page.dart action builders)
+// Action preview builders
 // ---------------------------------------------------------------------------
 
 function openPreview(data: ActionPreviewData | Promise<ActionPreviewData>) {
@@ -390,7 +390,7 @@ function closeInstallDialog() {
   lookupToken += 1;
 }
 
-// Failure dialog helpers (port of history_entry_dialog.dart presentation).
+// Failure dialog helpers.
 function historyStatusLabel(entry: HistoryEntry): string {
   if (entry.status === "canceled") {
     return "用户取消";

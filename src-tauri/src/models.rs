@@ -1,5 +1,4 @@
-//! Domain models ported from `lib/models/app_models.dart` and the query refs
-//! from `lib/services/mise_query_service.dart`.
+//! Domain models and query-ref helpers.
 //!
 //! All structs serialize with camelCase keys so the frontend TypeScript types
 //! mirror this file one to one.
@@ -11,7 +10,6 @@ use std::collections::HashMap;
 // Health level
 // ---------------------------------------------------------------------------
 
-/// Port of `enum HealthLevel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum HealthLevel {
@@ -23,7 +21,6 @@ pub enum HealthLevel {
 }
 
 impl HealthLevel {
-    /// Port of `HealthLevelPresentation.label`.
     #[allow(dead_code)] // P3: surfaced by the frontend health badges (Dart parity).
     pub fn label(self) -> &'static str {
         match self {
@@ -39,7 +36,6 @@ impl HealthLevel {
 // History + scan directories (P2 persistence models)
 // ---------------------------------------------------------------------------
 
-/// Port of `enum HistoryStatus`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum HistoryStatus {
@@ -50,7 +46,6 @@ pub enum HistoryStatus {
 }
 
 impl HistoryStatus {
-    /// Port of `HistoryStatusPresentation.label`.
     #[allow(dead_code)] // P5: surfaced by the history list (Dart parity).
     pub fn label(self) -> &'static str {
         match self {
@@ -77,9 +72,8 @@ where
     })
 }
 
-/// Port of `class HistoryEntry`. Decodes with Dart-parity defaults: missing
-/// fields fall back to `''` / `--:--` / info / success exactly like
-/// `history_service.dart::_decodeEntry`.
+/// Decodes with lenient defaults: missing fields fall back to `''` /
+/// `--:--` / info / success.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct HistoryEntry {
@@ -210,14 +204,12 @@ impl HistoryEntry {
         self.stderr_snippet.as_deref()
     }
 
-    /// Port of `HistoryEntry.isFailure`.
     #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
     pub fn is_failure(&self) -> bool {
         self.status == HistoryStatus::Failure || self.exit_code.is_some_and(|code| code != 0)
     }
 }
 
-/// Port of `class ScanDirectoryRecord`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ScanDirectoryRecord {
@@ -253,7 +245,6 @@ impl ScanDirectoryRecord {
 // Shared value objects
 // ---------------------------------------------------------------------------
 
-/// Port of `class EnvironmentSignal`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnvironmentSignal {
@@ -263,7 +254,6 @@ pub struct EnvironmentSignal {
     pub level: HealthLevel,
 }
 
-/// Port of `class InlineNotice`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InlineNotice {
@@ -273,7 +263,6 @@ pub struct InlineNotice {
     pub command_preview: Option<String>,
 }
 
-/// Port of `enum ToolRemoteState`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ToolRemoteState {
@@ -283,7 +272,6 @@ pub enum ToolRemoteState {
     Unavailable,
 }
 
-/// Port of `class ToolVersionRecord`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolVersionRecord {
@@ -302,7 +290,6 @@ pub struct ToolVersionRecord {
     pub is_alias: bool,
 }
 
-/// Port of `class ToolProjectImpact`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolProjectImpact {
@@ -314,7 +301,6 @@ pub struct ToolProjectImpact {
     pub level: HealthLevel,
 }
 
-/// Port of `class ToolCommandAction`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolCommandAction {
@@ -324,7 +310,6 @@ pub struct ToolCommandAction {
     pub level: HealthLevel,
 }
 
-/// Port of `class ToolRecord`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
@@ -353,7 +338,7 @@ pub struct ToolRecord {
 }
 
 impl ToolRecord {
-    /// Port of `ToolRecord.copyWith` restricted to the fields the hydration
+    /// Restricted to the fields the hydration
     /// step may change; everything else is carried over verbatim.
     #[allow(clippy::too_many_arguments)]
     pub fn with_remote_state(
@@ -381,7 +366,6 @@ impl ToolRecord {
     }
 }
 
-/// Port of `class DashboardToolSummary`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardToolSummary {
@@ -394,7 +378,6 @@ pub struct DashboardToolSummary {
 // Query service refs (mise --json payloads)
 // ---------------------------------------------------------------------------
 
-/// Port of `class MiseSourceRef`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MiseSourceRef {
     #[serde(rename = "type")]
@@ -403,7 +386,6 @@ pub struct MiseSourceRef {
     pub path: Option<String>,
 }
 
-/// Port of `class MiseInstalledToolVersionRef`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct MiseInstalledToolVersionRef {
@@ -421,7 +403,6 @@ pub struct MiseInstalledToolVersionRef {
     pub source: Option<MiseSourceRef>,
 }
 
-/// Port of `class MiseRemoteToolVersionRef`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MiseRemoteToolVersionRef {
     pub tool: String,
@@ -432,7 +413,6 @@ pub struct MiseRemoteToolVersionRef {
     pub created_at: Option<String>,
 }
 
-/// Port of `class MiseCurrentToolRef`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MiseCurrentToolRef {
     pub tool: String,
@@ -440,7 +420,6 @@ pub struct MiseCurrentToolRef {
     pub raw_line: String,
 }
 
-/// Port of `class MiseResolvedExecutableRef`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MiseResolvedExecutableRef {
     pub subject: String,
@@ -451,7 +430,6 @@ pub struct MiseResolvedExecutableRef {
 }
 
 impl MiseResolvedExecutableRef {
-    /// Port of `MiseResolvedExecutableRef.resolvedPath`.
     pub fn resolved_path(&self) -> Option<String> {
         let lines: Vec<&str> = self
             .stdout
@@ -472,7 +450,6 @@ impl MiseResolvedExecutableRef {
         lines.last().map(|line| (*line).to_string())
     }
 
-    /// Port of `MiseResolvedExecutableRef.isResolved`.
     #[allow(dead_code)] // P2: consulted by the tool action layer.
     pub fn is_resolved(&self) -> bool {
         self.exit_code == 0 && self.resolved_path().is_some()
@@ -483,7 +460,7 @@ fn looks_like_executable_path(value: &str) -> bool {
     if value.starts_with('/') || value.starts_with("\\\\") {
         return true;
     }
-    // Port of RegExp(r'^[A-Za-z]:[\\/]')
+    // Windows drive-letter prefix: ^[A-Za-z]:[\\/]
     let bytes = value.as_bytes();
     bytes.len() >= 3
         && bytes[0].is_ascii_alphabetic()
@@ -495,7 +472,6 @@ fn looks_like_executable_path(value: &str) -> bool {
 // Shell environment inspection
 // ---------------------------------------------------------------------------
 
-/// Port of `enum ShellEnvironmentSource`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ShellEnvironmentSource {
@@ -505,7 +481,6 @@ pub enum ShellEnvironmentSource {
     Unsupported,
 }
 
-/// Port of `class ShellEnvironmentLoadResult`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ShellEnvironmentLoadResult {
     pub source: ShellEnvironmentSource,
@@ -533,8 +508,8 @@ impl ShellEnvironmentLoadResult {
         }
     }
 
-    /// Port of the Windows `unsupported` result.
-    #[allow(dead_code)] // P2: used on platforms without login-shell probing (Dart parity).
+    /// Windows `unsupported` result.
+    #[allow(dead_code)] // used on platforms without login-shell probing.
     pub fn unsupported() -> Self {
         Self {
             source: ShellEnvironmentSource::Unsupported,
@@ -548,13 +523,11 @@ impl ShellEnvironmentLoadResult {
         self.environment.clone().unwrap_or_default()
     }
 
-    /// Port of `ShellEnvironmentLoadResult.isFromShell`.
     pub fn is_from_shell(&self) -> bool {
         self.source == ShellEnvironmentSource::Shell
     }
 }
 
-/// Port of `enum WindowsShimPathSource`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WindowsShimPathSource {
@@ -563,7 +536,6 @@ pub enum WindowsShimPathSource {
     Unsupported,
 }
 
-/// Port of `class WindowsShimPathStatus`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WindowsShimPathStatus {
     pub source: WindowsShimPathSource,
@@ -608,13 +580,11 @@ impl WindowsShimPathStatus {
         }
     }
 
-    /// Port of `WindowsShimPathStatus.isMissing`.
     pub fn is_missing(&self) -> bool {
         self.source == WindowsShimPathSource::Missing
     }
 }
 
-/// Port of `class MiseFailureDiagnosis`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MiseFailureDiagnosis {
     pub summary: String,
@@ -625,7 +595,6 @@ pub struct MiseFailureDiagnosis {
 mod tests {
     use super::*;
 
-    /// Port of `extracts resolved executable path from noisy shell output`.
     #[test]
     fn extracts_resolved_executable_path_from_noisy_shell_output() {
         let resolved = MiseResolvedExecutableRef {
@@ -646,10 +615,9 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------
-// Config workspace (P3 — port of the config classes in app_models.dart)
+// Config workspace (P3)
 // ---------------------------------------------------------------------------
 
-/// Port of `enum ConfigRuntimeSettingType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum ConfigRuntimeSettingType {
@@ -659,7 +627,6 @@ pub enum ConfigRuntimeSettingType {
     Boolean,
 }
 
-/// Port of `class ConfigItem`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigItem {
@@ -688,7 +655,6 @@ impl ConfigItem {
     }
 }
 
-/// Port of `class ConfigSectionData`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigSectionData {
@@ -698,7 +664,6 @@ pub struct ConfigSectionData {
     pub items: Vec<ConfigItem>,
 }
 
-/// Port of `class ConfigDocumentData`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigDocumentData {
@@ -712,14 +677,13 @@ pub struct ConfigDocumentData {
 }
 
 impl ConfigDocumentData {
-    /// Port of the `fileName` getter.
-    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
+    /// File name of the document's path.
+    #[allow(dead_code)] // getter kept for API parity; consumed by P5
     pub fn file_name(&self) -> String {
         file_name_for_path(&self.path)
     }
 }
 
-/// Port of `class ConfigRuntimeSetting`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigRuntimeSetting {
@@ -734,7 +698,6 @@ pub struct ConfigRuntimeSetting {
     pub is_set: bool,
 }
 
-/// Port of `class ConfigRuntimeSettingsData`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigRuntimeSettingsData {
@@ -742,7 +705,6 @@ pub struct ConfigRuntimeSettingsData {
     pub settings: Vec<ConfigRuntimeSetting>,
 }
 
-/// Port of `class ConfigRuntimeSettingsUpdate`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigRuntimeSettingsUpdate {
@@ -750,7 +712,6 @@ pub struct ConfigRuntimeSettingsUpdate {
     pub values: HashMap<String, Option<String>>,
 }
 
-/// Port of `class ConfigProxySetting`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigProxySetting {
@@ -786,7 +747,6 @@ impl ConfigProxySetting {
     }
 }
 
-/// Port of `class ConfigProxySettingsData`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigProxySettingsData {
@@ -795,8 +755,8 @@ pub struct ConfigProxySettingsData {
 }
 
 impl ConfigProxySettingsData {
-    /// Port of the `hasProxy` getter.
-    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 UI.
+    /// Whether any proxy is configured.
+    #[allow(dead_code)] // getter kept for API parity; consumed by P5 UI.
     pub fn has_proxy(&self) -> bool {
         self.settings
             .iter()
@@ -804,7 +764,6 @@ impl ConfigProxySettingsData {
     }
 }
 
-/// Port of `class ConfigProxySettingsUpdate`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigProxySettingsUpdate {
@@ -812,7 +771,6 @@ pub struct ConfigProxySettingsUpdate {
     pub values: HashMap<String, Option<String>>,
 }
 
-/// Port of `class ConfigSavePreview`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigSavePreview {
@@ -824,7 +782,6 @@ pub struct ConfigSavePreview {
     pub creates_file: bool,
 }
 
-/// Port of `class ConfigWorkspaceData`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigWorkspaceData {
@@ -838,7 +795,7 @@ fn default_true() -> bool {
     true
 }
 
-/// Port of `ConfigDocumentData.fileName`'s helper: last path segment with
+/// 's helper: last path segment with
 /// backslashes normalized to forward slashes (Dart `split('/').last`).
 pub(crate) fn file_name_for_path(path: &str) -> String {
     path.replace('\\', "/")
@@ -849,10 +806,9 @@ pub(crate) fn file_name_for_path(path: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Project scan (P4 — port of the project classes in app_models.dart)
+// Project scan (P4)
 // ---------------------------------------------------------------------------
 
-/// Port of `class ProjectToolBinding`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectToolBinding {
@@ -867,7 +823,6 @@ pub struct ProjectToolBinding {
 }
 
 impl ProjectToolBinding {
-    /// Port of `overridesGlobal`.
     pub fn overrides_global(&self) -> bool {
         self.declared_in_project
             && self.declared_in_global
@@ -875,7 +830,6 @@ impl ProjectToolBinding {
     }
 }
 
-/// Port of `class ProjectRecord`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectRecord {
@@ -894,7 +848,6 @@ pub struct ProjectRecord {
 }
 
 impl ProjectRecord {
-    /// Port of `declaredToolCount`.
     #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
     pub fn declared_tool_count(&self) -> usize {
         self.bindings
@@ -903,7 +856,6 @@ impl ProjectRecord {
             .count()
     }
 
-    /// Port of `overrideCount`.
     pub fn override_count(&self) -> usize {
         self.bindings
             .iter()
@@ -911,7 +863,6 @@ impl ProjectRecord {
             .count()
     }
 
-    /// Port of `projectOnlyToolCount`.
     #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
     pub fn project_only_tool_count(&self) -> usize {
         self.bindings
@@ -920,7 +871,6 @@ impl ProjectRecord {
             .count()
     }
 
-    /// Port of `hasOverrideRisk`.
     #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
     pub fn has_override_risk(&self) -> bool {
         self.bindings

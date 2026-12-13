@@ -1,14 +1,13 @@
-//! Port of `lib/services/scan_directory_service.dart`.
 //!
 //! Persists the user's project scan directories as
-//! `mise_gui/project_scan_directories.json` (same file the Flutter app
-//! writes), normalizing/deduplicating/covering entries on every read.
+//! `project_scan_directories.json`, normalizing/deduplicating/covering
+//! entries on every read.
 
 use crate::models::ScanDirectoryRecord;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// Port of `LocalScanDirectoryService`. `override_dir` replaces the platform
+/// `override_dir` replaces the platform
 /// default directory (tests).
 pub struct ScanDirectoryStore {
     #[allow(dead_code)] // P2 tests inject a temp directory here.
@@ -33,7 +32,6 @@ impl ScanDirectoryStore {
         }
     }
 
-    /// Port of `fetchDirectories`.
     pub fn fetch_directories(&self) -> Vec<ScanDirectoryRecord> {
         match self.read_directories() {
             Some(directories) => {
@@ -52,7 +50,7 @@ impl ScanDirectoryStore {
         }
     }
 
-    /// Port of `addDirectory` — existing entries are re-enabled.
+    /// Existing entries are re-enabled.
     pub fn add_directory(&self, path: &str) -> Vec<ScanDirectoryRecord> {
         let normalized = normalize_path(path);
         if normalized.is_empty() {
@@ -76,7 +74,6 @@ impl ScanDirectoryStore {
         next
     }
 
-    /// Port of `removeDirectory`.
     pub fn remove_directory(&self, path: &str) -> Vec<ScanDirectoryRecord> {
         let normalized = normalize_path(path);
         let directories = self.fetch_directories();
@@ -90,7 +87,6 @@ impl ScanDirectoryStore {
         next
     }
 
-    /// Port of `setDirectoryEnabled`.
     pub fn set_directory_enabled(&self, path: &str, enabled: bool) -> Vec<ScanDirectoryRecord> {
         let normalized = normalize_path(path);
         let directories = self.fetch_directories();
@@ -121,26 +117,26 @@ impl ScanDirectoryStore {
         if cfg!(target_os = "macos") {
             if let Some(home) = &home {
                 return PathBuf::from(format!(
-                    "{home}/Library/Application Support/mise_gui/project_scan_directories.json"
+                    "{home}/Library/Application Support/mise-desktop/project_scan_directories.json"
                 ));
             }
         }
         if cfg!(target_os = "windows") {
             if let Some(app_data) = &app_data {
                 return PathBuf::from(format!(
-                    "{app_data}\\mise_gui\\project_scan_directories.json"
+                    "{app_data}\\mise-desktop\\project_scan_directories.json"
                 ));
             }
         }
         if let Some(home) = &home {
             return PathBuf::from(format!(
-                "{home}/.local/state/mise_gui/project_scan_directories.json"
+                "{home}/.local/state/mise-desktop/project_scan_directories.json"
             ));
         }
-        PathBuf::from(".mise_gui_project_scan_directories.json")
+        PathBuf::from(".mise-desktop_project_scan_directories.json")
     }
 
-    /// Port of `_readDirectories`; `None` means "file missing" (callers fall
+    /// ; `None` means "file missing" (callers fall
     /// back to the default directory).
     fn read_directories(&self) -> Option<Vec<ScanDirectoryRecord>> {
         let file = self.storage_file();
@@ -174,7 +170,7 @@ impl ScanDirectoryStore {
         Some(dedupe_directories(records))
     }
 
-    /// Port of `_writeDirectories` — best-effort, matching Dart's try/catch.
+    /// Best-effort, matching Dart's try/catch.
     fn write_directories(&self, directories: &[ScanDirectoryRecord]) {
         let file = self.storage_file();
         if let Some(parent) = file.parent() {
@@ -197,7 +193,7 @@ impl ScanDirectoryStore {
     }
 }
 
-/// Port of `_defaultDirectories` (the process working directory).
+/// (the process working directory).
 fn default_directories() -> Vec<ScanDirectoryRecord> {
     let cwd = std::env::current_dir().unwrap_or_default();
     let path = normalize_path(&cwd.to_string_lossy());
@@ -207,7 +203,7 @@ fn default_directories() -> Vec<ScanDirectoryRecord> {
     vec![ScanDirectoryRecord::new(path)]
 }
 
-/// Port of `_dedupe` (last occurrence wins, first position kept).
+/// (last occurrence wins, first position kept).
 fn dedupe_directories(directories: Vec<ScanDirectoryRecord>) -> Vec<ScanDirectoryRecord> {
     let mut deduped: Vec<ScanDirectoryRecord> = Vec::new();
     for directory in directories {
@@ -223,7 +219,7 @@ fn dedupe_directories(directories: Vec<ScanDirectoryRecord>) -> Vec<ScanDirector
     deduped
 }
 
-/// Port of `_normalizeDirectories`: dedupe, sort by (depth, lowercase path),
+/// Dedupe, sort by (depth, lowercase path),
 /// then drop directories covered by kept ancestors.
 pub fn normalize_directories(directories: Vec<ScanDirectoryRecord>) -> Vec<ScanDirectoryRecord> {
     let mut sorted = dedupe_directories(directories);
@@ -254,7 +250,6 @@ pub fn normalize_directories(directories: Vec<ScanDirectoryRecord>) -> Vec<ScanD
     kept
 }
 
-/// Port of `_sameDirectories`.
 fn same_directories(left: &[ScanDirectoryRecord], right: &[ScanDirectoryRecord]) -> bool {
     left.len() == right.len()
         && left
@@ -263,14 +258,13 @@ fn same_directories(left: &[ScanDirectoryRecord], right: &[ScanDirectoryRecord])
             .all(|(a, b)| a.path() == b.path() && a.enabled() == b.enabled())
 }
 
-/// Port of `_containsPath`.
 fn contains_path(parent: &str, child: &str) -> bool {
     let parent = normalize_comparable_path(parent);
     let child = normalize_comparable_path(child);
     child == parent || child.starts_with(&format!("{parent}/"))
 }
 
-/// Port of `_normalizeComparablePath` (backslashes to slashes, no trailing).
+/// (backslashes to slashes, no trailing).
 fn normalize_comparable_path(path: &str) -> String {
     let mut normalized = path.replace('\\', "/");
     while normalized.ends_with('/') {
@@ -279,7 +273,7 @@ fn normalize_comparable_path(path: &str) -> String {
     normalized
 }
 
-/// Port of `_pathDepth` (non-empty `/`-separated segment count).
+/// (non-empty `/`-separated segment count).
 fn path_depth(path: &str) -> usize {
     normalize_comparable_path(path)
         .split('/')
@@ -287,7 +281,7 @@ fn path_depth(path: &str) -> usize {
         .count()
 }
 
-/// Port of `_normalizePath` — trim, expand `~/`, make absolute, strip
+/// Trim, expand `~/`, make absolute, strip
 /// trailing separators (keeping Windows drive roots like `C:/`).
 pub fn normalize_path(path: &str) -> String {
     let home = std::env::var("HOME").ok().filter(|v| !v.is_empty());
@@ -335,7 +329,7 @@ pub fn normalize_path_with_home(path: &str, home: Option<&str>) -> String {
     normalized
 }
 
-/// Port of the Windows `^[A-Za-z]:/$` guard.
+/// Windows `^[A-Za-z]:/$` guard.
 fn is_windows_drive_root(path: &str) -> bool {
     let bytes = path.as_bytes();
     bytes.len() == 3

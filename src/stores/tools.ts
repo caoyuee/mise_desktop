@@ -1,7 +1,6 @@
 /**
- * Pinia store for the Tools page — port of the Dart tools_provider.dart plus
- * the page state / action flow of tools_page.dart (hydration cache, accordion
- * detail loading, refresh, and the confirm → progress → history action flow).
+ * Pinia store for the Tools page: installed-tool hydration cache, accordion
+ * detail loading, refresh, and the confirm → progress → history action flow.
  */
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
@@ -22,7 +21,7 @@ import { homeDir } from "@tauri-apps/api/path";
 // Public types
 // ---------------------------------------------------------------------------
 
-/** Port of the Dart ActionPreviewDialogData. */
+/** Action preview dialog payload. */
 export interface ActionPreviewData {
   title: string;
   summary: string;
@@ -38,7 +37,7 @@ export function requiresConfirmation(data: ActionPreviewData): boolean {
   return data.confirmLabel != null;
 }
 
-/** Port of the Dart _ActionProgressState (running-dialog state machine). */
+/** Running-dialog progress state machine. */
 export interface ActionProgressState {
   title: string;
   script: string;
@@ -64,7 +63,7 @@ type ActionProgressEvent = MiseActionProgressEvent & {
 };
 
 // ---------------------------------------------------------------------------
-// Progress state machine (port of _ActionProgressState)
+// Progress state machine
 // ---------------------------------------------------------------------------
 
 export function createProgressState(title: string, command: string): ActionProgressState {
@@ -147,7 +146,7 @@ export function applyProgressEvent(
   }
 }
 
-/** Port of _ActionProgressState.progressValue. */
+/** Progress ratio (0-1) across all commands, null when nothing is running. */
 export function progressValue(state: ActionProgressState): number | null {
   if (state.totalCommands === 0) {
     return null;
@@ -157,7 +156,7 @@ export function progressValue(state: ActionProgressState): number | null {
   return Math.min(1, Math.max(0, value));
 }
 
-/** Port of _ActionProgressState.stepLabel. */
+/** Label for the current step (准备中 before the first command). */
 export function progressStepLabel(state: ActionProgressState): string {
   if (state.totalCommands === 0) {
     return "准备中";
@@ -167,7 +166,7 @@ export function progressStepLabel(state: ActionProgressState): string {
 }
 
 // ---------------------------------------------------------------------------
-// Lockfile cleanup report detail (port of Dart MiseLockfileCleanupReport.detail)
+// Lockfile cleanup report detail
 // ---------------------------------------------------------------------------
 
 const SHELL_QUOTE_WRAP = "'\"'\"'";
@@ -215,7 +214,7 @@ export function formatLockfileCleanupDetail(
 }
 
 // ---------------------------------------------------------------------------
-// Failure diagnosis (port of mise_process_service.dart diagnoseMiseCommandFailure)
+// Failure diagnosis
 // ---------------------------------------------------------------------------
 
 export function diagnoseMiseCommandFailure(
@@ -261,7 +260,7 @@ export function diagnoseMiseCommandFailure(
 }
 
 // ---------------------------------------------------------------------------
-// Affected tools / files (port of tools_page.dart helpers)
+// Affected tools / files
 // ---------------------------------------------------------------------------
 
 const AFFECTED_TOOL_PATTERN =
@@ -293,7 +292,7 @@ async function resolveHomeDir(): Promise<string | null> {
   return cachedHomeDir;
 }
 
-/** Port of tools_page.dart _affectedFilesForToolCommand (async: resolves HOME). */
+/** Resolves the files affected by a tool command (async: resolves HOME). */
 export async function affectedFilesForToolCommand(command: string): Promise<string[]> {
   const normalized = command.toLowerCase();
   const files: string[] = [];
@@ -320,8 +319,6 @@ export async function affectedFilesForToolCommand(command: string): Promise<stri
 
 // ---------------------------------------------------------------------------
 // Version comparison + install suggestions
-// (port of mise_cli_service.dart compareToolVersions and tools_page.dart
-// selectVersionSuggestions)
 // ---------------------------------------------------------------------------
 
 type VersionToken = { kind: "numeric"; value: number } | { kind: "text"; value: string };
@@ -496,7 +493,7 @@ export const useToolsStore = defineStore("tools", () => {
   const toolsLoading = ref(false);
   const toolsError = ref<string | null>(null);
 
-  // Accordion detail state (port of the Dart page-level sets/map).
+  // Accordion detail state.
   const selectedToolId = ref<string | null>(null);
   const requestedToolIds = ref(new Set<string>());
   const loadingToolIds = ref(new Set<string>());
@@ -570,7 +567,7 @@ export const useToolsStore = defineStore("tools", () => {
     failedToolIds.value = failed;
   }
 
-  /** Port of _loadToolDetail (hydration is always fetched fresh, i.e. force). */
+  /** Loads tool detail; hydration is always fetched fresh (force). */
   async function loadToolDetail(toolId: string) {
     if (loadingToolIds.value.has(toolId)) {
       return;
@@ -602,7 +599,7 @@ export const useToolsStore = defineStore("tools", () => {
     }
   }
 
-  /** Port of _selectTool: tap toggles the accordion and lazily loads detail. */
+  /** Tapping a tool toggles its accordion and lazily loads detail. */
   function selectTool(toolId: string) {
     if (selectedToolId.value === toolId) {
       selectedToolId.value = null;
@@ -625,7 +622,7 @@ export const useToolsStore = defineStore("tools", () => {
     void loadToolDetail(toolId);
   }
 
-  /** Port of _refreshTools. */
+  /** Refreshes the installed tool list. */
   async function refreshTools() {
     if (refreshing.value) {
       showFeedback("工具数据正在刷新，请稍候。");
@@ -649,12 +646,12 @@ export const useToolsStore = defineStore("tools", () => {
     }
   }
 
-  /** Called when the user dismisses a confirmation dialog (Dart: canceled entry). */
+  /** Called when the user dismisses a confirmation dialog (canceled history entry). */
 
   /**
-   * Port of _openToolActionPreview's execution half: run the script while the
-   * view renders the progress dialog from `activeAction`, then append a
-   * history entry, refresh data, and surface feedback / the failure dialog.
+   * Runs the script while the view renders the progress dialog from
+   * `activeAction`, then appends a history entry, refreshes data, and
+   * surfaces feedback / the failure dialog.
    */
   async function executeAction(data: ActionPreviewData) {
     activeAction.value = createProgressState(data.title, data.command);

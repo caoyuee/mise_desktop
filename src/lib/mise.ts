@@ -234,7 +234,7 @@ export interface MiseActionResultPayload {
 }
 
 // ---------------------------------------------------------------------------
-// Self-update (port of MiseSelfUpdateInfo / MiseSelfUpdateRunResult)
+// Self-update
 // ---------------------------------------------------------------------------
 
 export interface MiseSelfUpdateInfo {

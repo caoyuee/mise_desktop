@@ -1,15 +1,14 @@
-//! Shell environment parsing, proxy helpers and failure diagnosis ported
-//! from `lib/services/mise_process_service.dart`.
+//! Shell environment parsing, proxy helpers and failure diagnosis.
 
 use crate::models::{MiseFailureDiagnosis, ShellEnvironmentLoadResult};
 use std::collections::{BTreeSet, HashMap};
 
-pub const SHELL_ENVIRONMENT_START_MARKER: &str = "__MISE_GUI_SHELL_ENVIRONMENT_START__";
-pub const SHELL_ENVIRONMENT_END_MARKER: &str = "__MISE_GUI_SHELL_ENVIRONMENT_END__";
-pub const SHELL_COMMAND_START_MARKER: &str = "__MISE_GUI_SHELL_COMMAND_OUTPUT_START__";
-pub const SHELL_COMMAND_END_MARKER: &str = "__MISE_GUI_SHELL_COMMAND_OUTPUT_END__";
+pub const SHELL_ENVIRONMENT_START_MARKER: &str = "__MISE_DESKTOP_SHELL_ENVIRONMENT_START__";
+pub const SHELL_ENVIRONMENT_END_MARKER: &str = "__MISE_DESKTOP_SHELL_ENVIRONMENT_END__";
+pub const SHELL_COMMAND_START_MARKER: &str = "__MISE_DESKTOP_SHELL_COMMAND_OUTPUT_START__";
+pub const SHELL_COMMAND_END_MARKER: &str = "__MISE_DESKTOP_SHELL_COMMAND_OUTPUT_END__";
 
-/// Port of the mise proxy environment alias table.
+/// Mise proxy environment alias table.
 const MISE_PROXY_ENVIRONMENT_ALIASES: [(&str, [&str; 2]); 4] = [
     ("http_proxy", ["http_proxy", "HTTP_PROXY"]),
     ("https_proxy", ["https_proxy", "HTTPS_PROXY"]),
@@ -21,7 +20,6 @@ const MISE_PROXY_ENVIRONMENT_ALIASES: [(&str, [&str; 2]); 4] = [
 // Shell output parsing
 // ---------------------------------------------------------------------------
 
-/// Port of `parseShellEnvironmentOutput`.
 pub fn parse_shell_environment_output(raw_output: &str) -> HashMap<String, String> {
     let payload = extract_delimited_shell_payload(
         raw_output,
@@ -51,7 +49,7 @@ pub fn parse_shell_environment_output(raw_output: &str) -> HashMap<String, Strin
     environment
 }
 
-/// Port of `_extractDelimitedShellPayload`: content between the two markers
+/// Content between the two markers
 /// (whole input when the start marker is absent), NUL padding stripped.
 pub fn extract_delimited_shell_payload(
     raw_output: &str,
@@ -77,7 +75,6 @@ pub fn extract_delimited_shell_payload(
     payload.trim_end_matches('\0').to_string()
 }
 
-/// Port of `RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$')`.
 fn is_valid_environment_key(key: &str) -> bool {
     let mut chars = key.chars();
     match chars.next() {
@@ -91,7 +88,7 @@ fn is_valid_environment_key(key: &str) -> bool {
 // Proxy environment from the global mise config
 // ---------------------------------------------------------------------------
 
-/// Port of `readConfiguredMiseProxyEnvironmentSync`: read the proxy
+/// Read the proxy
 /// environment from `$HOME/.config/mise/config.toml`'s `[env]` section.
 pub fn read_configured_mise_proxy_environment() -> HashMap<String, String> {
     let Some(home) = home_directory() else {
@@ -104,7 +101,6 @@ pub fn read_configured_mise_proxy_environment() -> HashMap<String, String> {
     }
 }
 
-/// Port of `parseMiseProxyEnvironmentFromConfig`.
 pub fn parse_mise_proxy_environment_from_config(content: &str) -> HashMap<String, String> {
     let env = parse_toml_assignments(&extract_toml_section(content, "env"));
     if env.is_empty() {
@@ -134,13 +130,12 @@ fn home_directory() -> Option<String> {
         .find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))
 }
 
-/// Port of `_globalMiseConfigPath` (exposed for diagnostics).
+/// (exposed for diagnostics).
 #[allow(dead_code)] // P2: consumed by the config layer when reading global settings.
 pub fn global_mise_config_path() -> Option<String> {
     home_directory().map(|home| format!("{home}/.config/mise/config.toml"))
 }
 
-/// Port of `_extractTomlSection`.
 fn extract_toml_section(content: &str, section_name: &str) -> Option<String> {
     if content.trim().is_empty() {
         return None;
@@ -174,7 +169,7 @@ fn extract_toml_section(content: &str, section_name: &str) -> Option<String> {
     }
 }
 
-/// Port of `_parseTomlAssignments` (a deliberately small parser that only
+/// (a deliberately small parser that only
 /// reads `key = value` assignments, matching the Dart implementation).
 fn parse_toml_assignments(section: &Option<String>) -> HashMap<String, String> {
     let Some(section) = section else {
@@ -204,7 +199,6 @@ fn parse_toml_assignments(section: &Option<String>) -> HashMap<String, String> {
     result
 }
 
-/// Port of `_stripTomlQuotes`.
 fn strip_toml_quotes(value: &str) -> String {
     let trimmed = value.trim();
     if trimmed.len() < 2 {
@@ -228,7 +222,7 @@ fn strip_toml_quotes(value: &str) -> String {
 // HTTP proxy resolution (used by GitHub based update flows)
 // ---------------------------------------------------------------------------
 
-/// Port of `resolveHttpClientProxyConfiguration` for a request host+scheme.
+/// For a request host+scheme.
 #[allow(dead_code)] // P2: wired into the Rust HTTP client proxy config once remote fetching lands.
 pub fn resolve_http_client_proxy_configuration(
     host: &str,
@@ -263,7 +257,7 @@ pub fn resolve_http_client_proxy_configuration(
     }
 }
 
-/// Port of `_formatHttpClientProxy`: `scheme://host:port` → `PROXY host:port`
+/// `scheme://host:port` → `PROXY host:port`
 /// or `SOCKS host:port` for socks schemes.
 fn format_http_client_proxy(raw_proxy: Option<&str>) -> Option<String> {
     let value = raw_proxy?.trim();
@@ -287,7 +281,6 @@ fn format_http_client_proxy(raw_proxy: Option<&str>) -> Option<String> {
     Some(format!("{proxy_type} {host}:{port}"))
 }
 
-/// Port of `_matchesNoProxy`.
 fn matches_no_proxy(host: &str, raw_no_proxy: Option<&str>) -> bool {
     let normalized_host = host.to_lowercase();
     let Some(value) = raw_no_proxy.map(str::trim).filter(|v| !v.is_empty()) else {
@@ -327,7 +320,7 @@ fn matches_no_proxy(host: &str, raw_no_proxy: Option<&str>) -> bool {
 // Failure helpers
 // ---------------------------------------------------------------------------
 
-/// Port of `isMiseCommandUnavailable` (message + stderr based).
+/// (message + stderr based).
 pub fn is_mise_command_unavailable(message: &str, stderr: &str) -> bool {
     let stderr = stderr.to_lowercase();
     let message = message.to_lowercase();
@@ -340,7 +333,6 @@ pub fn is_mise_command_unavailable(message: &str, stderr: &str) -> bool {
         || stderr.contains("not found")
 }
 
-/// Port of `recommendedMiseInstallCommand`.
 pub fn recommended_mise_install_command() -> &'static str {
     if cfg!(target_os = "macos") {
         "brew install mise"
@@ -351,8 +343,7 @@ pub fn recommended_mise_install_command() -> &'static str {
     }
 }
 
-/// Port of `diagnoseMiseCommandFailure`.
-#[allow(dead_code)] // P2: exposed as a command when the tool action layer lands (Dart call site: tools_page.dart).
+#[allow(dead_code)] // exposed as a command when the tool action layer lands.
 pub fn diagnose_mise_command_failure(
     command: &str,
     stdout: Option<&str>,
@@ -399,7 +390,7 @@ pub fn diagnose_mise_command_failure(
     None
 }
 
-/// Port of the settings `source` collection used by environment signals.
+/// Settings `source` collection used by environment signals.
 pub fn collect_setting_sources(settings: &serde_json::Value) -> Vec<String> {
     fn visit(node: &serde_json::Value, sources: &mut BTreeSet<String>) {
         match node {
@@ -429,7 +420,7 @@ pub fn collect_setting_sources(settings: &serde_json::Value) -> Vec<String> {
     sources.into_iter().collect()
 }
 
-/// Port of `_shellEscape` (single-quote wrapping).
+/// (single-quote wrapping).
 pub fn shell_escape(value: &str) -> String {
     if value.is_empty() {
         return "''".to_string();
@@ -437,7 +428,7 @@ pub fn shell_escape(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\"'\"'"))
 }
 
-/// Port of the `-ilc` shell selection: `$SHELL` when configured, otherwise
+/// `-ilc` shell selection: `$SHELL` when configured, otherwise.
 /// `/bin/zsh` on macOS and `/bin/bash` elsewhere.
 pub fn shell_path(configured_shell: Option<&str>) -> String {
     match configured_shell.map(str::trim).filter(|v| !v.is_empty()) {
@@ -452,7 +443,7 @@ pub fn shell_path(configured_shell: Option<&str>) -> String {
     }
 }
 
-/// Port of the fallback detail text table for `ShellEnvironmentLoadResult`.
+/// Fallback detail text table for `ShellEnvironmentLoadResult`.
 pub fn shell_environment_fallback_detail(kind: ShellFallbackKind) -> &'static str {
     match kind {
         ShellFallbackKind::NonZeroExit => "登录 shell 返回了非零退出码，已回退到桌面进程环境。",
@@ -483,13 +474,12 @@ pub fn shell_fallback(kind: ShellFallbackKind) -> ShellEnvironmentLoadResult {
 mod tests {
     use super::*;
 
-    /// Port of `parses shell environment output with startup banner noise`.
     #[test]
     fn parses_shell_environment_output_with_startup_banner_noise() {
         let environment = parse_shell_environment_output(
-            "Welcome back to zsh!\n__MISE_GUI_SHELL_ENVIRONMENT_START__\u{0}\
+            "Welcome back to zsh!\n__MISE_DESKTOP_SHELL_ENVIRONMENT_START__\u{0}\
              PATH=/usr/local/bin:/usr/bin\u{0}HOME=/Users/demo\u{0}\
-             __MISE_GUI_SHELL_ENVIRONMENT_END__\u{0}",
+             __MISE_DESKTOP_SHELL_ENVIRONMENT_END__\u{0}",
         );
 
         assert_eq!(
@@ -503,7 +493,6 @@ mod tests {
         assert_eq!(environment.len(), 2);
     }
 
-    /// Port of `parses proxy environment from mise config env section`.
     #[test]
     fn parses_proxy_environment_from_mise_config_env_section() {
         let environment = parse_mise_proxy_environment_from_config(
@@ -528,7 +517,6 @@ mod tests {
         );
     }
 
-    /// Port of `resolves HttpClient proxy configuration from proxy environment`.
     #[test]
     fn resolves_http_client_proxy_configuration_from_proxy_environment() {
         let mut environment = HashMap::new();
@@ -546,7 +534,6 @@ mod tests {
         assert_eq!(direct, "DIRECT");
     }
 
-    /// Port of `diagnoses missing make for source builds`.
     #[test]
     fn diagnoses_missing_make_for_source_builds() {
         let diagnosis = diagnose_mise_command_failure(
@@ -564,7 +551,6 @@ mod tests {
         assert!(diagnosis.detail.contains("xcode-select --install"));
     }
 
-    /// Port of `diagnoses missing compiler toolchain`.
     #[test]
     fn diagnoses_missing_compiler_toolchain() {
         let diagnosis = diagnose_mise_command_failure(

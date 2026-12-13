@@ -1,4 +1,4 @@
-//! Domain services ported from `lib/services/mise_cli_service.dart`
+//! Domain services
 //! (`MiseCliService`): tool records, remote-state hydration and environment
 //! signals. Every user-facing string matches the Dart implementation.
 
@@ -15,7 +15,7 @@ use crate::version::compare_tool_versions;
 use std::cmp::Ordering as CmpOrdering;
 use std::sync::Arc;
 
-/// Concrete domain service, port of `MiseCliService`.
+/// Concrete domain service.
 pub struct MiseCliService {
     process: Arc<dyn MiseProcessApi>,
     query: Arc<dyn MiseQueryApi>,
@@ -26,7 +26,7 @@ impl MiseCliService {
         Self { process, query }
     }
 
-    /// Port of `fetchTools`: builds the base tool records from
+    /// Builds the base tool records from
     /// `mise ls --json`, sorted by display name.
     pub async fn fetch_tools(&self) -> Result<Vec<ToolRecord>, MiseProcessError> {
         let installed = self.query.fetch_installed_tools().await?;
@@ -100,7 +100,7 @@ impl MiseCliService {
         Ok(records)
     }
 
-    /// Port of `hydrateToolRemoteState`: attaches remote candidates, update
+    /// Attaches remote candidates, update
     /// suggestions and diagnostic notices to a base tool record.
     pub async fn hydrate_tool_remote_state(&self, tool: ToolRecord) -> ToolRecord {
         let remote_load = self
@@ -216,7 +216,6 @@ impl MiseCliService {
         )
     }
 
-    /// Port of `fetchEnvironmentSignals`.
     pub async fn fetch_environment_signals(&self) -> Vec<EnvironmentSignal> {
         let shell_environment = self.process.inspect_shell_environment().await;
 
@@ -393,7 +392,6 @@ impl MiseCliService {
         }
     }
 
-    /// Port of `fetchDashboardToolSummary`.
     pub async fn fetch_dashboard_tool_summary(&self) -> DashboardToolSummary {
         match self.query.fetch_installed_tools().await {
             Ok(installed) => {
@@ -419,7 +417,6 @@ impl MiseCliService {
     // Safe fetch wrappers
     // -----------------------------------------------------------------------
 
-    /// Port of `_safeFetchRemoteVersions`.
     async fn safe_fetch_remote_versions(
         &self,
         tool: &str,
@@ -489,7 +486,7 @@ impl MiseCliService {
         }
     }
 
-    /// Port of `_safeFetchOutdatedLatestVersion`: `mise outdated` fallback for
+    /// `mise outdated` fallback for
     /// the newest stable version on the active version line.
     async fn safe_fetch_outdated_latest_version(
         &self,
@@ -513,12 +510,10 @@ impl MiseCliService {
         }
     }
 
-    /// Port of `_safeFetchMiseExecutable`.
     async fn safe_fetch_mise_executable(&self, tool: &str) -> Option<MiseResolvedExecutableRef> {
         self.query.fetch_executable(tool).await.ok()
     }
 
-    /// Port of `_safeFetchShellExecutable`.
     async fn safe_fetch_shell_executable(&self, tool: &str) -> Option<MiseResolvedExecutableRef> {
         self.query.fetch_shell_executable(tool).await.ok()
     }
@@ -534,7 +529,6 @@ struct RemoteLoad {
 // Remote candidate selection
 // ---------------------------------------------------------------------------
 
-/// Port of `_selectRemoteCandidates`.
 fn select_remote_candidates(
     tool: &ToolRecord,
     versions: Vec<MiseRemoteToolVersionRef>,
@@ -562,7 +556,6 @@ fn select_remote_candidates(
     latest_remote_candidates(installable)
 }
 
-/// Port of `_filterRemoteCandidateScope`.
 fn filter_remote_candidate_scope(
     tool: &str,
     versions: Vec<MiseRemoteToolVersionRef>,
@@ -610,7 +603,7 @@ fn is_java_runtime_only_version(version: &str) -> bool {
     lowered.contains("-jre") || lowered.contains("+jre")
 }
 
-/// Port of `_latestRemoteCandidates`: the newest handful, newest first.
+/// The newest handful, newest first.
 fn latest_remote_candidates(
     mut versions: Vec<MiseRemoteToolVersionRef>,
 ) -> Vec<MiseRemoteToolVersionRef> {
@@ -625,7 +618,6 @@ fn latest_remote_candidates(
     versions
 }
 
-/// Port of `_resolveUpdateVersion`.
 fn resolve_update_version(
     active_version: &str,
     selected: &[MiseRemoteToolVersionRef],
@@ -650,7 +642,7 @@ fn resolve_update_version(
     }
 }
 
-/// Port of `_leadingMajor`: the first digit run in the input.
+/// The first digit run in the input.
 fn leading_major(input: &str) -> Option<String> {
     let mut digits: Option<String> = None;
     for ch in input.chars() {
@@ -667,7 +659,6 @@ fn leading_major(input: &str) -> Option<String> {
 // Copy builders
 // ---------------------------------------------------------------------------
 
-/// Port of `_buildProjectImpacts`.
 fn build_project_impacts(active: &MiseInstalledToolVersionRef) -> Vec<ToolProjectImpact> {
     let Some(source) = active.source.as_ref() else {
         return Vec::new();
@@ -703,7 +694,6 @@ fn build_project_impacts(active: &MiseInstalledToolVersionRef) -> Vec<ToolProjec
     }]
 }
 
-/// Port of `_buildQuickActions`.
 fn build_quick_actions(
     tool: &str,
     active_version: &str,
@@ -734,7 +724,6 @@ fn build_quick_actions(
     actions
 }
 
-/// Port of `_buildCommandPreview`.
 fn build_command_preview(
     tool: &str,
     _active_version: &str,
@@ -750,17 +739,15 @@ fn build_command_preview(
     lines.join("\n")
 }
 
-/// Port of `_installCommand`.
 fn install_command(tool: &str, version: &str) -> String {
     format!("mise install {tool}@{version}")
 }
 
-/// Port of `_useCommand`.
 fn use_command(tool: &str, version: &str) -> String {
     format!("mise use {tool}@{version}")
 }
 
-/// Port of `_useCommandForSource`: a global config source upgrades the command
+/// A global config source upgrades the command
 /// to `mise use --global`.
 fn use_command_for_source(tool: &str, version: &str, source: Option<&MiseSourceRef>) -> String {
     let is_global = source
@@ -774,7 +761,6 @@ fn use_command_for_source(tool: &str, version: &str, source: Option<&MiseSourceR
     }
 }
 
-/// Port of `_installAndUseCommandForSource`.
 fn install_and_use_command_for_source(
     tool: &str,
     version: &str,
@@ -787,7 +773,6 @@ fn install_and_use_command_for_source(
     )
 }
 
-/// Port of `_formatSource`.
 fn format_source(source: Option<&MiseSourceRef>) -> String {
     let Some(source) = source else {
         return "未知".to_string();
@@ -806,7 +791,6 @@ fn format_source(source: Option<&MiseSourceRef>) -> String {
     source.source_type.clone()
 }
 
-/// Port of `_resolveSourceRefFromLabel`.
 fn resolve_source_ref_from_label(label: &str) -> Option<MiseSourceRef> {
     match label {
         "全局" => Some(MiseSourceRef {
@@ -821,7 +805,6 @@ fn resolve_source_ref_from_label(label: &str) -> Option<MiseSourceRef> {
     }
 }
 
-/// Port of `_strategyDescription`.
 fn strategy_description(source: Option<&MiseSourceRef>) -> String {
     let Some(source) = source else {
         return "当前版本来自本地已安装列表，但还没有显式来源信息。".to_string();
@@ -838,7 +821,6 @@ fn strategy_description(source: Option<&MiseSourceRef>) -> String {
     }
 }
 
-/// Port of `_installedNote`.
 fn installed_note(version: &MiseInstalledToolVersionRef) -> String {
     if version.active {
         return "这是当前工作目录实际生效的版本。".to_string();
@@ -853,13 +835,11 @@ fn installed_note(version: &MiseInstalledToolVersionRef) -> String {
     "已安装但当前未激活。".to_string()
 }
 
-/// Port of `_remoteNote`.
 fn remote_note(version: &MiseRemoteToolVersionRef, requested_version: &str) -> String {
     let _ = version;
     format!("远端可用版本，可根据当前请求版本 {requested_version} 决定是否安装。")
 }
 
-/// Port of `_toolName`.
 fn tool_name(tool: &str) -> String {
     match tool {
         "go" => "Go".to_string(),
@@ -876,7 +856,6 @@ fn tool_name(tool: &str) -> String {
     }
 }
 
-/// Port of `_toolDescription`.
 fn tool_description(tool: &str) -> String {
     match tool {
         "go" => "用于本地后端与 CLI 工具链构建，通常由全局默认版本托底。".to_string(),
@@ -896,7 +875,6 @@ fn basename(path: &str) -> String {
 // Diagnostic notices
 // ---------------------------------------------------------------------------
 
-/// Port of `_buildPathConflictNotice`.
 fn build_path_conflict_notice(
     tool: &str,
     mise_exec: Option<&MiseResolvedExecutableRef>,
@@ -928,7 +906,6 @@ fn build_path_conflict_notice(
     })
 }
 
-/// Port of `_runtimeOwnerLabel`.
 fn runtime_owner_label(path: &str) -> Option<&'static str> {
     if path.contains("/.nvm/") {
         Some("nvm")
@@ -943,7 +920,6 @@ fn runtime_owner_label(path: &str) -> Option<&'static str> {
     }
 }
 
-/// Port of `_buildWindowsShimPathNotice`.
 fn build_windows_shim_path_notice(tool_name: &str, status: &WindowsShimPathStatus) -> InlineNotice {
     InlineNotice {
         title: "检测到 Windows 终端尚未接入 mise shims".to_string(),
@@ -1182,7 +1158,6 @@ mod tests {
     // Ported Dart tests
     // -------------------------------------------------------------------
 
-    /// Port of `adds a gentle fallback signal when shell environment falls back`.
     #[tokio::test]
     async fn adds_a_gentle_fallback_signal_when_shell_environment_falls_back() {
         let mut query = FakeQuery::installed(vec![installed_ref(
@@ -1235,7 +1210,6 @@ mod tests {
             .any(|signal| signal.title == "配置来源" && signal.value == "已读取"));
     }
 
-    /// Port of `reports the mise CLI as unavailable with install guidance`.
     #[tokio::test]
     async fn reports_the_mise_cli_as_unavailable_with_install_guidance() {
         let mut query = FakeQuery::installed(vec![]);
@@ -1322,7 +1296,6 @@ mod tests {
             .any(|signal| signal.title == "验证命令" && signal.value == "mise --version"));
     }
 
-    /// Port of `prefers newer java vendor versions over older plain versions`.
     #[tokio::test]
     async fn prefers_newer_java_vendor_versions_over_older_plain_versions() {
         let query = FakeQuery::installed(vec![installed_ref(
@@ -1374,7 +1347,6 @@ mod tests {
             .any(|version| version.version.to_lowercase().contains("jre")));
     }
 
-    /// Port of `adds a windows shim PATH notice when shims are missing from PATH`.
     #[tokio::test]
     async fn adds_a_windows_shim_path_notice_when_shims_are_missing_from_path() {
         let query = FakeQuery::installed(vec![installed_ref(
@@ -1422,7 +1394,6 @@ mod tests {
         assert_eq!(shim_notice.level, HealthLevel::Warning);
     }
 
-    /// Port of `keeps maven quiet when the active version is already newest`.
     #[tokio::test]
     async fn keeps_maven_quiet_when_the_active_version_is_already_newest() {
         let query = FakeQuery::installed(vec![installed_ref(
@@ -1465,8 +1436,8 @@ mod tests {
         assert!(!versions.contains(&"3.9.11"));
     }
 
-    /// Port of `falls back to non-stable flutter candidates when no stable
-    /// suffix exists`.
+    /// Falls back to non-stable flutter candidates when no stable suffix
+    /// exists.
     #[tokio::test]
     async fn falls_back_to_non_stable_flutter_candidates_when_no_stable_suffix_exists() {
         let query = FakeQuery::installed(vec![installed_ref(

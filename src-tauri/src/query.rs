@@ -1,4 +1,4 @@
-//! JSON query layer ported from `lib/services/mise_query_service.dart`.
+//! JSON query layer.
 //!
 //! Parse helpers are free functions so they can be tested without spawning
 //! processes; `MiseQueryApi` is the injectable seam used by the domain layer.
@@ -24,7 +24,7 @@ pub trait MiseQueryApi: Send + Sync {
     async fn fetch_installed_tools(
         &self,
     ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError>;
-    /// Port of the Dart overload with `workingDirectory:` (project scans run
+    /// Overload with `workingDirectory:` (project scans run.
     /// mise inside the workspace so its config resolution kicks in).
     async fn fetch_installed_tools_in(
         &self,
@@ -70,7 +70,7 @@ impl LocalMiseQuery {
 
 #[async_trait::async_trait]
 impl MiseQueryApi for LocalMiseQuery {
-    /// Port of `fetchInstalledTools` (`mise ls --json`).
+    /// (`mise ls --json`).
     async fn fetch_installed_tools(
         &self,
     ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError> {
@@ -99,7 +99,7 @@ impl MiseQueryApi for LocalMiseQuery {
         Ok(tools)
     }
 
-    /// Port of `fetchCurrentTools` (`mise current`).
+    /// (`mise current`).
     async fn fetch_current_tools(&self) -> Result<Vec<MiseCurrentToolRef>, MiseProcessError> {
         let result = self
             .process
@@ -108,7 +108,7 @@ impl MiseQueryApi for LocalMiseQuery {
         Ok(parse_current_tools(&result.stdout))
     }
 
-    /// Port of `fetchRemoteVersions` (`mise ls-remote --json {tool}`).
+    /// (`mise ls-remote --json {tool}`).
     async fn fetch_remote_versions(
         &self,
         tool: &str,
@@ -120,7 +120,7 @@ impl MiseQueryApi for LocalMiseQuery {
             .ok_or_else(|| Self::parse_error("ls-remote --json", &result))
     }
 
-    /// Port of `fetchOutdated` (`mise outdated --json`).
+    /// (`mise outdated --json`).
     async fn fetch_outdated(
         &self,
     ) -> Result<BTreeMap<String, serde_json::Value>, MiseProcessError> {
@@ -133,7 +133,7 @@ impl MiseQueryApi for LocalMiseQuery {
             .ok_or_else(|| Self::parse_error("outdated --json", &result))
     }
 
-    /// Port of `fetchSettings` (`mise settings ls --json-extended`).
+    /// (`mise settings ls --json-extended`).
     async fn fetch_settings(&self) -> Result<serde_json::Value, MiseProcessError> {
         let result = self
             .process
@@ -147,7 +147,7 @@ impl MiseQueryApi for LocalMiseQuery {
             .map_err(|_| Self::parse_error("settings ls --json-extended", &result))
     }
 
-    /// Port of `fetchEnvironment` (`mise env -J`).
+    /// (`mise env -J`).
     async fn fetch_environment(&self) -> Result<HashMap<String, String>, MiseProcessError> {
         let result = self
             .process
@@ -156,7 +156,7 @@ impl MiseQueryApi for LocalMiseQuery {
         parse_environment_map(&result.stdout).ok_or_else(|| Self::parse_error("env -J", &result))
     }
 
-    /// Port of `fetchExecutable` (`mise which {subject}`).
+    /// (`mise which {subject}`).
     async fn fetch_executable(
         &self,
         subject: &str,
@@ -174,7 +174,7 @@ impl MiseQueryApi for LocalMiseQuery {
         })
     }
 
-    /// Port of `fetchShellExecutable`: a login-shell `command -v` probe that
+    /// A login-shell `command -v` probe that
     /// reveals what the user's own shell actually resolves for the subject.
     async fn fetch_shell_executable(
         &self,
@@ -208,7 +208,7 @@ impl MiseQueryApi for LocalMiseQuery {
 // Pure parse helpers
 // ---------------------------------------------------------------------------
 
-/// Port of the `mise ls --json` parsing: an object keyed by tool, whose
+/// `mise ls --json` parsing: an object keyed by tool, whose.
 /// values are arrays of installed-version refs. The tool name is injected
 /// into every ref (mise does not repeat it inside items).
 pub fn parse_installed_tools(
@@ -237,7 +237,7 @@ pub fn parse_installed_tools(
     Some(tools)
 }
 
-/// Port of the `mise current` line parsing (`^(\S+)\s+(\S+)`).
+/// `mise current` line parsing (`^(\S+)\s+(\S+)`).
 pub fn parse_current_tools(stdout: &str) -> Vec<MiseCurrentToolRef> {
     stdout
         .lines()
@@ -258,7 +258,7 @@ pub fn parse_current_tools(stdout: &str) -> Vec<MiseCurrentToolRef> {
         .collect()
 }
 
-/// Port of the `mise ls-remote --json` parsing: an array of remote version
+/// `mise ls-remote --json` parsing: an array of remote version.
 /// refs (tool injected when absent; a top-level object with a `versions`
 /// array is accepted too).
 pub fn parse_remote_versions(stdout: &str, tool: &str) -> Option<Vec<MiseRemoteToolVersionRef>> {
@@ -294,7 +294,7 @@ pub fn parse_string_keyed_object(stdout: &str) -> Option<Vec<(String, serde_json
     )
 }
 
-/// Port of the `mise env -J` parsing: keep string values only.
+/// `mise env -J` parsing: keep string values only.
 pub fn parse_environment_map(stdout: &str) -> Option<HashMap<String, String>> {
     let value: serde_json::Value = serde_json::from_str(stdout).ok()?;
     let map = value.as_object()?;
@@ -330,7 +330,6 @@ fn trim_blank_edge_lines(payload: &str) -> String {
 mod tests {
     use super::*;
 
-    /// Port of `parses installed tools with active flags and sources`.
     #[test]
     fn parses_installed_tools_with_active_flags_and_sources() {
         let stdout = r#"{

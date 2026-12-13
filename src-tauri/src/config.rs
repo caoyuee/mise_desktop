@@ -1,4 +1,4 @@
-//! Port of `lib/services/config_service.dart` (`LiveConfigService`).
+//! (`LiveConfigService`).
 //!
 //! Reads the global `~/.config/mise/config.toml` plus the per-project
 //! `mise.toml`, extracts section summaries, and builds the runtime-settings /
@@ -14,7 +14,6 @@ use crate::models::{
 use std::collections::HashMap;
 use std::path::Path;
 
-/// Port of `_RuntimeSettingDefinition`.
 #[derive(Debug, Clone, Copy)]
 struct RuntimeSettingDefinition {
     key: &'static str,
@@ -62,7 +61,6 @@ const RUNTIME_SETTING_DEFINITIONS: &[RuntimeSettingDefinition] = &[
     },
 ];
 
-/// Port of `_ProxySettingDefinition`.
 #[derive(Debug, Clone)]
 struct ProxySettingDefinition {
     key: &'static str,
@@ -128,7 +126,7 @@ impl MiseConfigService {
         }
     }
 
-    /// Test/dependency-injection seam, port of the `globalConfigPath`
+    /// Test/dependency-injection seam
     /// constructor argument.
     #[allow(dead_code)] // DI seam: used by tests and future settings override
     pub fn with_global_config_path(mut self, path: impl Into<String>) -> Self {
@@ -146,7 +144,7 @@ impl MiseConfigService {
         }
     }
 
-    /// Port of `fetchWorkspace`. File read failures degrade to the
+    /// File read failures degrade to the
     /// "读取失败" fallback workspace, mirroring the Dart try/catch.
     pub fn fetch_workspace(
         &self,
@@ -253,7 +251,7 @@ impl MiseConfigService {
         }
     }
 
-    /// Port of the fallback branch inside the Dart catch block.
+    /// Fallback branch inside the Dart catch block.
     fn fallback_workspace(
         &self,
         paths: &WorkspacePaths,
@@ -303,7 +301,6 @@ impl MiseConfigService {
         }
     }
 
-    /// Port of `previewDocumentSave`.
     pub fn preview_document_save(
         &self,
         document: &ConfigDocumentData,
@@ -328,7 +325,6 @@ impl MiseConfigService {
         }
     }
 
-    /// Port of `previewRuntimeSettingsSave`.
     pub fn preview_runtime_settings_save(
         &self,
         update: &ConfigRuntimeSettingsUpdate,
@@ -337,7 +333,6 @@ impl MiseConfigService {
         self.preview_document_save(&update.document, &next_content)
     }
 
-    /// Port of `previewProxySettingsSave`.
     pub fn preview_proxy_settings_save(
         &self,
         update: &ConfigProxySettingsUpdate,
@@ -346,7 +341,7 @@ impl MiseConfigService {
         self.preview_document_save(&update.document, &next_content)
     }
 
-    /// Port of `saveDocument` (direct GUI file write-back).
+    /// (direct GUI file write-back).
     pub fn save_document(
         &self,
         document: &ConfigDocumentData,
@@ -371,7 +366,7 @@ struct WorkspacePaths {
 }
 
 impl WorkspacePaths {
-    /// Port of the path resolution prologue shared by both Dart branches.
+    /// Path resolution prologue shared by both Dart branches.
     fn resolve(
         global_path: &str,
         project_path: Option<String>,
@@ -421,7 +416,7 @@ impl WorkspacePaths {
     }
 }
 
-/// Port of `_directoryPathFor` — parent directory of a file path, null for
+/// Parent directory of a file path, null for
 /// null/empty input. Best effort on non-existing files.
 fn directory_path_for(file_path: &str) -> Option<String> {
     Path::new(file_path)
@@ -429,7 +424,7 @@ fn directory_path_for(file_path: &str) -> Option<String> {
         .map(|parent| parent.to_string_lossy().to_string())
 }
 
-/// Port of `_readFileIfExists`: `Ok(None)` for missing files, `Err` for
+/// `Ok(None)` for missing files, `Err` for
 /// real read failures (both degrade to the fallback workspace).
 fn read_file_if_exists(path: &str) -> Result<Option<String>, std::io::Error> {
     match std::fs::read_to_string(path) {
@@ -461,7 +456,6 @@ fn build_document(
     }
 }
 
-/// Port of `_buildToolsSection`.
 fn build_tools_section(
     title: &str,
     description: &str,
@@ -504,7 +498,6 @@ fn build_tools_section(
     }
 }
 
-/// Port of `_buildSettingsSection`.
 fn build_settings_section(
     title: &str,
     description: &str,
@@ -609,7 +602,6 @@ fn build_settings_section(
     }
 }
 
-/// Port of `_buildAliasSection`.
 fn build_alias_section(path: &str, content: Option<&str>) -> ConfigSectionData {
     let aliases =
         parse_assignments(extract_section(content, "tool_alias.java.versions").as_deref());
@@ -649,7 +641,6 @@ fn build_alias_section(path: &str, content: Option<&str>) -> ConfigSectionData {
     }
 }
 
-/// Port of `_buildRuntimeSettings`.
 fn build_runtime_settings(
     document: &ConfigDocumentData,
     content: Option<&str>,
@@ -672,7 +663,6 @@ fn build_runtime_settings(
     }
 }
 
-/// Port of `_buildProxySettings`.
 fn build_proxy_settings(
     document: &ConfigDocumentData,
     content: Option<&str>,
@@ -699,7 +689,6 @@ fn build_proxy_settings(
     }
 }
 
-/// Port of `_firstEnvValue`.
 fn first_env_value(env: &HashMap<String, String>, aliases: &[&str]) -> String {
     for alias in aliases {
         if let Some(value) = env.get(*alias) {
@@ -712,7 +701,7 @@ fn first_env_value(env: &HashMap<String, String>, aliases: &[&str]) -> String {
     String::new()
 }
 
-/// Port of `_extractSection`: the raw text of `[sectionName]` up to the next
+/// The raw text of `[sectionName]` up to the next
 /// section header. Nested headers with the same name break collection (Dart
 /// behavior), and only an exact `[name]` trimmed match starts a section.
 fn extract_section(content: Option<&str>, section_name: &str) -> Option<String> {
@@ -748,7 +737,7 @@ fn extract_section(content: Option<&str>, section_name: &str) -> Option<String> 
     Some(buffer.join("\n").trim_end().to_string())
 }
 
-/// Port of `_parseAssignments`: top-level `key = value` lines inside a
+/// Top-level `key = value` lines inside a
 /// section, keeping first assignment per key (Dart map insertion order note:
 /// the Rust HashMap loses ordering, which only affects summary text).
 fn parse_assignments(section: Option<&str>) -> HashMap<String, String> {
@@ -778,7 +767,7 @@ fn parse_assignments(section: Option<&str>) -> HashMap<String, String> {
     result
 }
 
-/// Port of `_stripTomlQuotes`: paired single/double quotes plus the escaped
+/// Paired single/double quotes plus the escaped
 /// variants Dart strips.
 fn strip_toml_quotes(value: &str) -> String {
     let trimmed = value.trim();
@@ -795,7 +784,7 @@ fn strip_toml_quotes(value: &str) -> String {
         .replace("\\'", "'")
 }
 
-/// Port of `_buildRuntimeSettingsContent`: rewrites the `[settings]` section
+/// Rewrites the `[settings]` section
 /// with the submitted values, drops emptied keys, and appends missing keys.
 pub(crate) fn build_runtime_settings_content(
     current_content: &str,
@@ -890,7 +879,7 @@ pub(crate) fn build_runtime_settings_content(
     normalize_content(&next_lines.join("\n"))
 }
 
-/// Port of `_buildProxySettingsContent`: rewrites the `[env]` section,
+/// Rewrites the `[env]` section,
 /// removing all proxy aliases and appending the submitted values.
 pub(crate) fn build_proxy_settings_content(
     current_content: &str,
@@ -956,7 +945,6 @@ pub(crate) fn build_proxy_settings_content(
     normalize_content(&next_lines.join("\n"))
 }
 
-/// Port of `_appendProxySettingLines`.
 fn append_proxy_setting_lines(lines: &mut Vec<String>, values: &HashMap<String, Option<String>>) {
     for definition in PROXY_SETTING_DEFINITIONS {
         let value = values
@@ -972,7 +960,7 @@ fn append_proxy_setting_lines(lines: &mut Vec<String>, values: &HashMap<String, 
     }
 }
 
-/// Port of `_findSectionStart` (exact trimmed `[name]` header match).
+/// (exact trimmed `[name]` header match).
 fn find_section_start(lines: &[&str], section_name: &str) -> i32 {
     let header = format!("[{section_name}]");
     for (index, line) in lines.iter().enumerate() {
@@ -983,7 +971,7 @@ fn find_section_start(lines: &[&str], section_name: &str) -> i32 {
     -1
 }
 
-/// Port of `_findSectionEnd` — the next `[...]` header, or end of file.
+/// The next `[...]` header, or end of file.
 fn find_section_end(lines: &[&str], section_start: usize) -> usize {
     for (offset, line) in lines[section_start + 1..].iter().enumerate() {
         let trimmed = line.trim();
@@ -1000,7 +988,7 @@ fn definition_for_key(key: &str) -> Option<&'static RuntimeSettingDefinition> {
         .find(|definition| definition.key == key)
 }
 
-/// Port of `_formatSettingValue`: strings are quoted, ints/bools stay raw.
+/// Strings are quoted, ints/bools stay raw.
 fn format_setting_value(setting_type: ConfigRuntimeSettingType, value: &str) -> String {
     match setting_type {
         ConfigRuntimeSettingType::String => format!("\"{}\"", escape_toml_string(value)),
@@ -1008,12 +996,11 @@ fn format_setting_value(setting_type: ConfigRuntimeSettingType, value: &str) -> 
     }
 }
 
-/// Port of `_escapeTomlString`.
 fn escape_toml_string(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-/// Port of `_normalizeContent`: CRLF to LF, right-trimmed, and guaranteed to
+/// CRLF to LF, right-trimmed, and guaranteed to
 /// end with exactly one newline unless empty.
 pub(crate) fn normalize_content(value: &str) -> String {
     let normalized = value.replace("\r\n", "\n");
@@ -1025,7 +1012,7 @@ pub(crate) fn normalize_content(value: &str) -> String {
     }
 }
 
-/// Port of `_buildDiffPreview`: a compact unified-style diff keeping only the
+/// A compact unified-style diff keeping only the
 /// changed middle lines with context counters.
 pub(crate) fn build_diff_preview(before: &str, after: &str, path: &str) -> String {
     if before == after {

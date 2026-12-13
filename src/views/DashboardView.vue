@@ -1,11 +1,8 @@
 <script setup lang="ts">
 /**
- * Vue port of the Flutter Dashboard page
- * (mise_gui-master/lib/features/dashboard/presentation/dashboard_page.dart).
- * Information architecture: metric grid (container-width aware, like the
- * Dart LayoutBuilder) → mise self-update panel → recent history panel.
- * Feedback uses the dashboard store's InlineNoticeBar notice instead of
- * snackbars; “查看全部” expands inline instead of opening a dialog.
+ * Dashboard 页面：指标网格（随容器宽度自适应）→ mise 自升级面板 →
+ * 最近活动面板。反馈走 dashboard store 的 InlineNoticeBar；“查看全部”
+ * 内联展开而非弹窗。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
 import { RouterLink } from "vue-router";
@@ -54,7 +51,7 @@ async function ensureMiseContext(): Promise<{ version: string } | null> {
 }
 
 // ---------------------------------------------------------------------------
-// Metric grid (port of the Dart container-width LayoutBuilder)
+// Metric grid
 // ---------------------------------------------------------------------------
 
 const metricsSection = ref<HTMLElement | null>(null);
@@ -132,7 +129,7 @@ function handleRefreshClick(): void {
 }
 
 // ---------------------------------------------------------------------------
-// mise self-update panel (port of _MiseSelfUpdatePanel + service logic)
+// mise self-update panel
 // ---------------------------------------------------------------------------
 
 const checkingForUpdate = ref(false);
@@ -317,7 +314,7 @@ function handleStartUpgradeClick(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Recent history panel (port of _RecentHistoryPanel / RecentHistoryListTile)
+// Recent history panel
 // ---------------------------------------------------------------------------
 
 const showAllHistory = ref(false);
@@ -350,7 +347,7 @@ function firstLines(raw: string | null, maxLines = 3): string {
   return raw.split(/\r?\n/).slice(0, maxLines).join("\n").trim().trimEnd();
 }
 
-/** Port of _resolvePreview: failure shows stderr, success shows stdout. */
+/** Preview snippet: failure shows stderr, success shows stdout. */
 function resolvePreview(entry: HistoryEntry): string {
   const failure = isFailureEntry(entry);
   const snippet = failure ? entry.stderrSnippet : entry.stdoutSnippet;
@@ -362,7 +359,7 @@ function resolvePreview(entry: HistoryEntry): string {
 }
 
 // ---------------------------------------------------------------------------
-// Lifecycle (port of initState auto-refresh + TickerMode visibility gating)
+// Lifecycle
 // ---------------------------------------------------------------------------
 
 function handleVisibilityChange(): void {

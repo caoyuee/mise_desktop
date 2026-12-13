@@ -1,5 +1,5 @@
-//! Tool version comparator ported from `compareToolVersions` /
-//! `_VersionToken` in `lib/services/mise_cli_service.dart`.
+//! Tool version comparator /
+//! `_VersionToken`.
 
 use std::cmp::Ordering;
 
@@ -22,7 +22,7 @@ impl VersionToken {
     }
 }
 
-/// Port of `_VersionToken.parse`: every run of digits becomes a numeric
+/// Every run of digits becomes a numeric
 /// token, every run of ASCII letters a lowercased text token; everything
 /// else (`.`, `-`, `+`, ...) is ignored.
 fn parse_tokens(input: &str) -> Vec<VersionToken> {
@@ -62,7 +62,7 @@ fn parse_tokens(input: &str) -> Vec<VersionToken> {
     tokens
 }
 
-/// Port of `_remainingTokenWeight`: 0 only when every remaining token is a
+/// 0 only when every remaining token is a
 /// numeric zero, else 1.
 fn remaining_token_weight(tokens: &[VersionToken], start: usize) -> u8 {
     if tokens[start..]
@@ -75,7 +75,6 @@ fn remaining_token_weight(tokens: &[VersionToken], start: usize) -> u8 {
     }
 }
 
-/// Port of `compareToolVersions`.
 pub fn compare_tool_versions(left: &str, right: &str) -> Ordering {
     let left_tokens = parse_tokens(left);
     let right_tokens = parse_tokens(right);
@@ -111,7 +110,6 @@ mod tests {
     use super::*;
     use Ordering::{Equal, Greater, Less};
 
-    /// Port of `compares segmented tool versions numerically`.
     #[test]
     fn compares_segmented_tool_versions_numerically() {
         assert_eq!(

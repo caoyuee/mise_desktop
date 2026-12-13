@@ -1,7 +1,6 @@
 /**
- * Config 页面 store — 移植自 Flutter 版 config_provider.dart，并把
- * config_page.dart 中四个编辑对话框（文档编辑 / 运行时设置 / 网络代理 /
- * Java 别名）的"草稿 -> 预览 diff -> 确认保存 + 写历史"状态机一并收拢。
+ * Config 页面 store：文档 / 运行时设置 / 网络代理 / Java 别名四个编辑对话框
+ * 的"草稿 -> 预览 diff -> 确认保存 + 写历史"状态机。
  */
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
@@ -34,14 +33,14 @@ export interface ConfigEditorState {
   proxySettings: ConfigProxySetting[];
 }
 
-/** 从路径取文件名（TS 侧 ConfigDocumentData 没有 Flutter 版的 fileName 字段）。 */
+/** 从路径取文件名。 */
 export function configFileName(document: ConfigDocumentData): string {
   const segments = document.path.split(/[\\/]/);
   return segments[segments.length - 1] || document.path;
 }
 
 // ---------------------------------------------------------------------------
-// Java 别名 TOML 处理（对应 config_page.dart 顶部的纯函数）
+// Java 别名 TOML 处理
 // ---------------------------------------------------------------------------
 
 const JAVA_ALIAS_SECTION = "tool_alias.java.versions";

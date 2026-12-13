@@ -1,4 +1,4 @@
-//! Process execution layer ported from `lib/services/mise_process_service.dart`.
+//! Process execution layer.
 //!
 //! `MiseCommandRequest` / `MiseProcessResult` / `MiseProcessError` mirror the
 //! Dart value types; `MiseProcessApi` is the injectable seam used by the
@@ -27,7 +27,7 @@ const KILL_GRACE: Duration = Duration::from_secs(1);
 /// keeps a hung shell from wedging startup forever).
 pub const SHELL_CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Port of `MiseCommandRequest`. The Dart `onOutput` callback is intentionally
+/// The Dart `onOutput` callback is intentionally
 /// omitted here; streaming output arrives in P2 via Tauri events.
 pub struct MiseCommandRequest {
     pub arguments: Vec<String>,
@@ -86,7 +86,6 @@ impl MiseCommandRequest {
         self
     }
 
-    /// Port of `displayCommand`.
     pub fn display_command(&self) -> String {
         format!("mise {}", self.arguments.join(" "))
     }
@@ -105,7 +104,6 @@ impl std::fmt::Debug for MiseCommandRequest {
     }
 }
 
-/// Port of `MiseCommandOutputSource`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum MiseCommandOutputSource {
@@ -113,7 +111,7 @@ pub enum MiseCommandOutputSource {
     Stderr,
 }
 
-/// Port of `MiseCommandOutputChunk`: one streamed output piece.
+/// One streamed output piece.
 #[derive(Debug, Clone, Serialize)]
 pub struct MiseCommandOutputChunk {
     pub source: MiseCommandOutputSource,
@@ -122,7 +120,6 @@ pub struct MiseCommandOutputChunk {
 
 pub type MiseOutputCallback = dyn Fn(MiseCommandOutputChunk) + Send + Sync;
 
-/// Port of `MiseProcessError`.
 #[derive(Debug, Clone)]
 pub struct MiseProcessError {
     pub message: String,
@@ -157,7 +154,6 @@ impl MiseProcessError {
     }
 }
 
-/// Port of `MiseProcessResult`.
 #[derive(Debug, Clone)]
 pub struct MiseProcessResult {
     #[allow(dead_code)] // read by callers/tests and surfaced in P2 diagnostics.
@@ -219,7 +215,7 @@ pub trait MiseProcessApi: Send + Sync {
     }
 }
 
-/// Production implementation, port of `MiseProcessService`.
+/// Production implementation.
 pub struct LocalMiseProcess {
     configured_executable_path: Option<String>,
     /// Lazily captured login-shell environment used to seed child processes.
@@ -243,7 +239,7 @@ impl LocalMiseProcess {
             .clone()
     }
 
-    /// Port of `_readShellEnvironment`: ask a login shell to dump `env -0`
+    /// Ask a login shell to dump `env -0`
     /// between markers. The child environment is the parent environment plus
     /// the configured mise proxy entries only (no recursion).
     async fn read_shell_environment(&self) -> ShellEnvironmentLoadResult {
@@ -442,7 +438,7 @@ impl LocalMiseProcess {
         Ok(result)
     }
 
-    /// Port of `_buildEnvironment`: parent env overlaid with the login-shell
+    /// Parent env overlaid with the login-shell
     /// environment, then a curated PATH and the configured proxy entries.
     fn build_environment(
         &self,
@@ -509,7 +505,7 @@ impl LocalMiseProcess {
         environment
     }
 
-    /// Port of `_resolvePathCandidates`: `$entry/mise` for every PATH entry,
+    /// `$entry/mise` for every PATH entry,
     /// de-duplicated preserving order.
     fn resolve_path_candidates(path_value: &str) -> Vec<String> {
         let separator = if cfg!(windows) { ';' } else { ':' };
@@ -526,7 +522,6 @@ impl LocalMiseProcess {
         candidates
     }
 
-    /// Port of `_resolveExecutablePath`.
     fn resolve_executable(&self, shell_environment: &HashMap<String, String>) -> String {
         if let Some(configured) = self
             .configured_executable_path
@@ -576,7 +571,7 @@ impl LocalMiseProcess {
 
 #[async_trait::async_trait]
 impl MiseProcessApi for LocalMiseProcess {
-    /// Port of `run` + `_runProcessWithTimeout`.
+    /// + `_runProcessWithTimeout`.
     async fn run(
         &self,
         request: &MiseCommandRequest,
@@ -672,7 +667,7 @@ impl MiseProcessApi for LocalMiseProcess {
     }
 }
 
-/// Port of the timeout kill ladder: SIGTERM → 3s → SIGKILL → 1s.
+/// Timeout kill ladder: SIGTERM → 3s → SIGKILL → 1s.
 pub(crate) async fn terminate_child(child: &mut tokio::process::Child) {
     #[cfg(unix)]
     {
@@ -701,7 +696,7 @@ pub(crate) async fn terminate_child(child: &mut tokio::process::Child) {
 // Windows shim PATH inspection
 // ---------------------------------------------------------------------------
 
-/// Port of `inspectWindowsShimPath`. Pure function of its inputs so it stays
+/// Pure function of its inputs so it stays
 /// testable on every platform.
 pub fn inspect_windows_shim_path(
     local_app_data: Option<&str>,
@@ -751,7 +746,7 @@ fn normalize_windows_path_entries(path_value: &str) -> Vec<String> {
     entries
 }
 
-/// Port of the PowerShell fix script from `_buildWindowsShimPathNotice`.
+/// PowerShell fix script from `_buildWindowsShimPathNotice`.
 fn windows_shim_fix_command(shim_dir: Option<&str>) -> String {
     let shim = shim_dir.unwrap_or("$env:LOCALAPPDATA\\mise\\shims");
     format!(
@@ -769,7 +764,6 @@ fn windows_shim_fix_command(shim_dir: Option<&str>) -> String {
 mod tests {
     use super::*;
 
-    /// Port of `uses configured executable path before discovery`.
     #[tokio::test]
     async fn uses_configured_executable_path_before_discovery() {
         let process = LocalMiseProcess::new(Some("/usr/local/bin/mise".to_string()));
@@ -785,7 +779,7 @@ mod tests {
         assert_eq!(request.display_command(), "mise ls --json");
     }
 
-    /// Port of the shim membership check (pure, platform independent).
+    /// Shim membership check (pure, platform independent).
     #[test]
     fn detects_windows_shim_path_membership() {
         let present = inspect_windows_shim_path(

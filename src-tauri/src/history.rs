@@ -1,14 +1,12 @@
-//! Port of `lib/services/history_service.dart`.
 //!
-//! Best-effort JSON persistence of operation history. Storage paths mirror
-//! the Flutter app exactly (`mise_gui/gui_history.json` under the platform
-//! app-data location) so both apps share the same history file.
+//! Best-effort JSON persistence of operation history (`gui_history.json`
+//! under the platform app-data location).
 
 use crate::models::HistoryEntry;
 use serde_json::Value;
 use std::path::PathBuf;
 
-/// Port of `LocalHistoryService`. `override_dir` replaces the platform
+/// `override_dir` replaces the platform
 /// default directory (tests); keep it `pub` for future dependency injection.
 pub struct HistoryStore {
     max_entries: usize,
@@ -49,23 +47,23 @@ impl HistoryStore {
         if cfg!(target_os = "macos") {
             if let Some(home) = &home {
                 return PathBuf::from(format!(
-                    "{home}/Library/Application Support/mise_gui/gui_history.json"
+                    "{home}/Library/Application Support/mise-desktop/gui_history.json"
                 ));
             }
         }
         if cfg!(target_os = "windows") {
             if let Some(app_data) = &app_data {
-                return PathBuf::from(format!("{app_data}\\mise_gui\\gui_history.json"));
+                return PathBuf::from(format!("{app_data}\\mise-desktop\\gui_history.json"));
             }
         }
         if let Some(home) = &home {
-            return PathBuf::from(format!("{home}/.local/state/mise_gui/gui_history.json"));
+            return PathBuf::from(format!("{home}/.local/state/mise-desktop/gui_history.json"));
         }
         // Dart falls back to the process working directory.
-        PathBuf::from(".mise_gui_history.json")
+        PathBuf::from(".mise-desktop_history.json")
     }
 
-    /// Port of `appendEntry` — best-effort: persistence failures never block
+    /// Best-effort: persistence failures never block
     /// UI actions (Dart swallows every error).
     pub fn append_entry(&self, entry: &HistoryEntry) {
         let history_file = self.history_file();
@@ -90,12 +88,12 @@ impl HistoryStore {
         }
     }
 
-    /// Port of `fetchHistory` — any failure yields an empty history.
+    /// Any failure yields an empty history.
     pub fn fetch_history(&self) -> Vec<HistoryEntry> {
         self.read_entries(&self.history_file())
     }
 
-    /// Port of `_readEntries`: missing/empty/invalid files decode to `[]`,
+    /// Missing/empty/invalid files decode to `[]`,
     /// and non-object items are skipped (Dart `whereType<Map>`).
     fn read_entries(&self, file: &PathBuf) -> Vec<HistoryEntry> {
         let Ok(raw) = std::fs::read_to_string(file) else {

@@ -1,17 +1,15 @@
-//! Mise CLI self-update service, ported from
-//! `lib/services/mise_self_update_service.dart` of the Flutter mise GUI.
-//! The release version comparison helpers mirror
-//! `lib/services/app_update_service.dart` (`normalizeReleaseVersion` /
-//! `compareReleaseVersions`).
+//! Mise CLI self-update service: install-source detection, upgrade command
+//! building, and release version comparison helpers.
 //!
-//! Differences from Dart (documented, intentional):
+//! Documented deviations from the reference behavior:
 //! - bare-name executable lookup scans `PATH` (+ the Homebrew/system
-//!   directories the Dart runner injects) instead of spawning a login shell
-//!   per candidate;
+//!   directories injected by the reference runner) instead of spawning a
+//!   login shell per candidate;
 //! - detection additionally covers npm (`@jdx/mise`) and cargo installs,
-//!   which the Dart service did not handle (it fell back to self-update);
-//! - a failed `mise --version` launch fails the whole check, exactly like
-//!   the Dart `checkForUpdate`.
+//!   which the reference behavior did not handle (it fell back to
+//!   self-update);
+//! - a failed `mise --version` launch fails the whole check, matching the
+//!   reference behavior.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -31,10 +29,9 @@ use crate::shellenv::read_configured_mise_proxy_environment;
 pub const MISE_GITHUB_API_BASE: &str = "https://api.github.com/repos/jdx/mise";
 
 // ===========================================================================
-// Release version helpers (port of `app_update_service.dart`)
+// Release version helpers
 // ===========================================================================
 
-/// Port of `normalizeReleaseVersion`.
 pub fn normalize_release_version(raw: &str) -> String {
     let mut value = raw.trim().to_string();
     if let Some(stripped) = value.strip_prefix("refs/tags/") {
@@ -63,7 +60,6 @@ fn dart_int_parse(item: &str) -> Option<i64> {
     item.parse::<i64>().ok()
 }
 
-/// Port of `_ParsedVersion`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ParsedVersion {
     core: Vec<i64>,
@@ -71,7 +67,7 @@ struct ParsedVersion {
 }
 
 impl ParsedVersion {
-    /// Port of `_ParsedVersion.parse`: split at the first `-`, numeric core
+    /// Split at the first `-`, numeric core
     /// (missing core entries become `0` in comparisons), raw pre-release
     /// tokens.
     fn parse(raw: &str) -> ParsedVersion {
@@ -93,7 +89,6 @@ impl ParsedVersion {
         ParsedVersion { core, pre_release }
     }
 
-    /// Port of `_ParsedVersion.compareTo`.
     fn compare_to(&self, other: &ParsedVersion) -> Ordering {
         let core_length = self.core.len().max(other.core.len());
         for index in 0..core_length {
@@ -148,13 +143,12 @@ impl ParsedVersion {
     }
 }
 
-/// Port of `compareReleaseVersions`.
 pub fn compare_release_versions(left: &str, right: &str) -> Ordering {
     ParsedVersion::parse(left).compare_to(&ParsedVersion::parse(right))
 }
 
 // ===========================================================================
-// Upgrade command (port of `MiseUpgradeCommand`)
+// Upgrade command
 // ===========================================================================
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,7 +165,6 @@ pub struct MiseUpgradeCommand {
 }
 
 impl MiseUpgradeCommand {
-    /// Port of `MiseUpgradeCommand.selfUpdate`.
     pub fn self_update() -> MiseUpgradeCommand {
         MiseUpgradeCommand {
             executable: "mise".to_string(),
@@ -184,7 +177,6 @@ impl MiseUpgradeCommand {
         }
     }
 
-    /// Port of `MiseUpgradeCommand.packageManager`.
     pub fn package_manager(
         executable: impl Into<String>,
         arguments: &[&str],
@@ -204,10 +196,9 @@ impl MiseUpgradeCommand {
 }
 
 // ===========================================================================
-// System command runner (port of `MiseSystemCommandRunner`)
+// System command runner
 // ===========================================================================
 
-/// Port of `MiseSystemCommandResult`.
 #[derive(Debug, Clone)]
 pub struct MiseSystemCommandResult {
     pub stdout: String,
@@ -222,7 +213,6 @@ impl MiseSystemCommandResult {
     }
 }
 
-/// Port of `MiseSystemCommandRunner`.
 #[async_trait]
 pub trait SystemCommandRunner: Send + Sync {
     async fn find_executable(&self, candidates: &[&str]) -> Option<String>;
@@ -282,7 +272,7 @@ fn is_path_like(candidate: &str) -> bool {
         || candidate.starts_with('~')
 }
 
-/// Port of `LocalMiseSystemCommandRunner` bare-name lookup, with PATH
+/// Bare-name lookup, with PATH
 /// scanning instead of `/bin/sh -lc 'command -v …'` / `where`.
 pub fn find_executable_on_path(
     name: &str,
@@ -323,7 +313,7 @@ pub fn find_executable_on_path(
     None
 }
 
-/// Port of `_systemEnvironment`: parent environment + curated `PATH` +
+/// Parent environment + curated `PATH` +
 /// configured mise proxy variables, with the final `PATH` assignment last.
 pub fn build_system_environment(
     parent_path: Option<&str>,
@@ -404,7 +394,7 @@ impl LocalSystemCommandRunner {
 
 #[async_trait]
 impl SystemCommandRunner for LocalSystemCommandRunner {
-    /// Port of `findExecutable`: path-like candidates must exist on disk;
+    /// Path-like candidates must exist on disk;
     /// bare names fall back to a `PATH` scan.
     async fn find_executable(&self, candidates: &[&str]) -> Option<String> {
         for candidate in candidates {
@@ -426,7 +416,7 @@ impl SystemCommandRunner for LocalSystemCommandRunner {
         None
     }
 
-    /// Port of `resolvePath`: canonicalize files or directories that exist.
+    /// Canonicalize files or directories that exist.
     async fn resolve_path(&self, path: &str) -> Option<String> {
         let trimmed = path.trim();
         if trimmed.is_empty() {
@@ -440,7 +430,7 @@ impl SystemCommandRunner for LocalSystemCommandRunner {
         }
     }
 
-    /// Port of `run` (Dart `Process.start` + collectors + timeout kill).
+    /// (Dart `Process.start` + collectors + timeout kill).
     async fn run(
         &self,
         executable: &str,
@@ -463,7 +453,7 @@ impl SystemCommandRunner for LocalSystemCommandRunner {
 
         let mut child = match command.spawn() {
             Ok(child) => child,
-            // Port of the `ProcessException` branch.
+            // `ProcessException` branch.
             Err(error) => {
                 return MiseSystemCommandResult {
                     stdout: String::new(),
@@ -502,7 +492,7 @@ impl SystemCommandRunner for LocalSystemCommandRunner {
                     duration: started.elapsed(),
                 };
             }
-            // Port of the `TimeoutException` branch; the Rust ladder also
+            // `TimeoutException` branch; the Rust ladder also.
             // reaps the child so no zombie remains.
             Err(_) => {
                 timed_out = true;
@@ -545,7 +535,7 @@ impl SystemCommandRunner for LocalSystemCommandRunner {
     }
 }
 
-/// Port of Dart's `…firstWhere((line) => line.isNotEmpty, orElse: () => '')`.
+/// Returns the first non-empty line, or `''` when none.
 pub fn first_non_empty_line(output: &str) -> String {
     output
         .lines()
@@ -556,10 +546,10 @@ pub fn first_non_empty_line(output: &str) -> String {
 }
 
 // ===========================================================================
-// Path helpers (port of `_normalizePath` / `_pathIsInside` / `_samePath`)
+// Path helpers
 // ===========================================================================
 
-/// Port of `_normalizePath`: trim, `\` → `/`, strip trailing `/`, lowercase.
+/// Trim, `\` → `/`, strip trailing `/`, lowercase.
 pub fn normalize_path(path: &str) -> String {
     path.trim()
         .replace('\\', "/")
@@ -567,7 +557,6 @@ pub fn normalize_path(path: &str) -> String {
         .to_lowercase()
 }
 
-/// Port of `_pathIsInside`.
 pub fn path_is_inside(path: &str, parent: &str) -> bool {
     let normalized_path = normalize_path(path);
     let normalized_parent = normalize_path(parent);
@@ -575,7 +564,6 @@ pub fn path_is_inside(path: &str, parent: &str) -> bool {
         || normalized_path.starts_with(&format!("{normalized_parent}/"))
 }
 
-/// Port of `_samePath`.
 pub fn same_path(left: &str, right: &str) -> bool {
     normalize_path(left) == normalize_path(right)
 }
@@ -587,7 +575,7 @@ fn home_directory() -> Option<String> {
 }
 
 // ===========================================================================
-// Install-source detection (port of `_detectUpgradeCommand`, extended with
+// Install-source detection (
 // npm and cargo)
 // ===========================================================================
 
@@ -599,7 +587,6 @@ fn cargo_prefix_directory(cargo_home: Option<String>, home: Option<String>) -> O
     Some(format!("{cargo_home}/bin"))
 }
 
-/// Port of `_detectHomebrewCommand`.
 async fn detect_homebrew_command(
     executable_path: Option<&str>,
     runner: &dyn SystemCommandRunner,
@@ -646,7 +633,6 @@ async fn detect_homebrew_command(
     ))
 }
 
-/// Port of `_detectScoopCommand`.
 async fn detect_scoop_command(
     executable_path: Option<&str>,
     runner: &dyn SystemCommandRunner,
@@ -689,7 +675,6 @@ async fn detect_scoop_command(
     ))
 }
 
-/// Port of `_detectWingetCommand`.
 async fn detect_winget_command(
     executable_path: Option<&str>,
     runner: &dyn SystemCommandRunner,
@@ -824,7 +809,7 @@ async fn detect_cargo_command(
     detect_cargo_command_with_home(executable_path, runner, cargo_home).await
 }
 
-/// Port of `_detectUpgradeCommand`, with the platform flags injected so the
+/// , with the platform flags injected so the
 /// Scoop/winget branches stay testable on non-Windows hosts.
 pub async fn detect_upgrade_command(
     executable_path: Option<&str>,
@@ -870,10 +855,9 @@ pub(crate) async fn detect_upgrade_command_for_platform(
 }
 
 // ===========================================================================
-// GitHub latest release (port of `_loadLatestRelease`)
+// GitHub latest release
 // ===========================================================================
 
-/// Port of `_MiseReleaseRef`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MiseReleaseRef {
     pub tag_name: String,
@@ -920,8 +904,8 @@ async fn fetch_latest_release_json() -> Result<serde_json::Value, String> {
         let mut builder = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(8))
             .timeout(GITHUB_REQUEST_TIMEOUT)
-            .user_agent("mise_gui-mise-update-checker");
-        // Port of `configureHttpClientProxy`: only the proxy configured in
+            .user_agent("mise-desktop-mise-update-checker");
+        // Only the proxy configured in
         // the mise global config applies; otherwise go direct.
         let configured_proxy = ["https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"]
             .iter()
@@ -967,10 +951,10 @@ pub async fn fetch_latest_release() -> Result<MiseReleaseRef, String> {
 }
 
 // ===========================================================================
-// Check + run (port of `checkForUpdate` / `selfUpdate`)
+// Check + run
 // ===========================================================================
 
-/// Frontend payload for `mise_check_self_update` (port of
+/// Frontend payload for `mise_check_self_update` (
 /// `MiseSelfUpdateInfo` with its private `_upgradeCommand` inlined).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -989,7 +973,6 @@ pub struct MiseSelfUpdateInfo {
     pub use_mise_process_service: bool,
 }
 
-/// Port of `_loadCurrentVersion`.
 async fn load_current_version(process: &dyn MiseProcessApi) -> Result<String, String> {
     let request = MiseCommandRequest::new(["--version"]).with_timeout(Duration::from_secs(5));
     let result = process
@@ -1005,7 +988,7 @@ async fn load_current_version(process: &dyn MiseProcessApi) -> Result<String, St
         .unwrap_or(first_line))
 }
 
-/// Port of `_resolveMiseExecutablePath` (the Rust seam cannot throw, so the
+/// (the Rust seam cannot throw, so the
 /// `catch (_) => null` branch collapses).
 async fn resolve_mise_executable_path(
     process: &dyn MiseProcessApi,
@@ -1039,7 +1022,7 @@ fn build_info(
     }
 }
 
-/// Port of `checkForUpdate` against a release fetched up-front, with the
+/// Against a release fetched up-front, with the
 /// runner injected for tests.
 pub(crate) async fn check_for_update_with_runner(
     process: &dyn MiseProcessApi,
@@ -1058,13 +1041,11 @@ pub(crate) async fn check_for_update_with_runner(
     ))
 }
 
-/// Port of `checkForUpdate`.
 pub async fn check_for_update(process: &dyn MiseProcessApi) -> Result<MiseSelfUpdateInfo, String> {
     let release = fetch_latest_release().await?;
     check_for_update_with_runner(process, &LocalSystemCommandRunner::new(), release).await
 }
 
-/// Port of `MiseSelfUpdateResult`.
 #[derive(Debug, Clone)]
 pub struct MiseSelfUpdateRunResult {
     pub command: String,
@@ -1079,7 +1060,6 @@ impl MiseSelfUpdateRunResult {
         self.exit_code == 0
     }
 
-    /// Port of `_snippet`.
     fn snippet(text: &str) -> Option<String> {
         let trimmed = text.trim();
         if trimmed.is_empty() {
@@ -1124,7 +1104,7 @@ pub struct MiseSelfUpdateRunPayload {
     pub stderr_snippet: Option<String>,
 }
 
-/// Port of `selfUpdate`: self-update goes through the mise process service,
+/// Self-update goes through the mise process service,
 /// package-manager upgrades run through the system runner.
 pub async fn run_upgrade(
     process: &dyn MiseProcessApi,
@@ -1386,7 +1366,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // Version helpers — port of the `normalizeReleaseVersion` /
+    // Version helpers —
     // `compareReleaseVersions` tests in the Dart app-update service.
     // ------------------------------------------------------------------
 

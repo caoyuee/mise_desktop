@@ -3,8 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Port of the Dart `AppPalette` (lib/app/theme/app_theme.dart) — exact hex
- * values so the Vue shell looks like the Flutter original.
+ * Design tokens — exact hex values for the app palette.
  */
 :root {
   --bg: #f4f7fb;
