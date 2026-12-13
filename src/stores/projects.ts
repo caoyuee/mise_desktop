@@ -246,18 +246,22 @@ export const useProjectsStore = defineStore("projects", () => {
     feedback.value = message;
   }
 
-  /** Best-effort `$HOME/.config/mise/config.toml` discovery. Dart reads
-   * `Platform.environment['HOME']` directly; the web layer has no env command,
-   * so fall back to `mise env` output and skip the global path when absent. */
+  /** Resolved global config path (`MISE_CONFIG_DIR`/`XDG_CONFIG_HOME`
+   * aware, issue #22). Falls back to `mise env` HOME discovery, and skips
+   * the watch target when neither is available. */
   async function discoverHomeConfigPath(): Promise<void> {
     try {
-      const environment = await miseApi.environment();
-      const home = environment["HOME"];
-      if (home) {
-        homeConfigPath.value = `${home}/.config/mise/config.toml`;
-      }
+      homeConfigPath.value = await miseApi.globalConfigPath();
     } catch {
-      // Watcher target only — safe to skip when mise env is unavailable.
+      try {
+        const environment = await miseApi.environment();
+        const home = environment["HOME"];
+        if (home) {
+          homeConfigPath.value = `${home}/.config/mise/config.toml`;
+        }
+      } catch {
+        // Watcher target only — safe to skip when mise env is unavailable.
+      }
     }
   }
 

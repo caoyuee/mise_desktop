@@ -298,8 +298,20 @@ export async function affectedFilesForToolCommand(command: string): Promise<stri
   const files: string[] = [];
 
   if (normalized.includes("mise use --global ")) {
-    const home = await resolveHomeDir();
-    files.push(home ? `${home}/.config/mise/config.toml` : "~/.config/mise/config.toml");
+    // Global config may live outside ~/.config/mise (XDG/MISE_CONFIG_DIR,
+    // issue #22); fall back to the HOME-based guess when the command
+    // backend is unavailable (browser dev).
+    let globalPath: string | null = null;
+    try {
+      globalPath = await miseApi.globalConfigPath();
+    } catch {
+      globalPath = null;
+    }
+    if (!globalPath) {
+      const home = await resolveHomeDir();
+      globalPath = home ? `${home}/.config/mise/config.toml` : null;
+    }
+    files.push(globalPath ?? "~/.config/mise/config.toml");
   } else if (normalized.includes("mise use ")) {
     // Dart uses Directory.current.path; the desktop shell has no cwd seam, so
     // the project-level target stays relative.

@@ -29,6 +29,7 @@ pub fn run() {
             commands::mise::mise_current_tools,
             commands::mise::mise_outdated,
             commands::mise::mise_settings,
+            commands::mise::mise_global_config_path,
             commands::mise::mise_environment,
             commands::mise::mise_which,
             commands::mise::mise_shell_which,

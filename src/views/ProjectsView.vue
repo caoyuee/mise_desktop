@@ -10,6 +10,7 @@ import AsyncStateView from "../components/AsyncStateView.vue";
 import InlineNoticeBar from "../components/InlineNoticeBar.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import { miseApi } from "../lib/mise";
+import { fuzzyMatch, highlightMatches } from "../utils/fuzzy";
 import type {
   InlineNotice,
   ProjectRecord,
@@ -158,22 +159,53 @@ interface DirectoryCard {
   summary: DirectoryScanSummary;
 }
 
-/** Projects grouped per scan directory. */
+// ---------------------------------------------------------------------------
+// Issue #17: client-side fuzzy filter over projects (name + path). While
+// searching, empty directory cards are hidden and details auto-expand.
+// ---------------------------------------------------------------------------
+
+const projectQuery = ref("");
+
+const searchingProjects = computed(() => projectQuery.value.trim().length > 0);
+
+function projectMatchesQuery(project: ProjectRecord): boolean {
+  const query = projectQuery.value.trim();
+  if (query.length === 0) {
+    return true;
+  }
+  return fuzzyMatch(query, project.name) || fuzzyMatch(query, project.path);
+}
+
+/** Projects grouped per scan directory (filtered by the fuzzy query). */
 const directoryCards = computed<DirectoryCard[]>(() =>
-  store.directories.map((directory) => {
-    const projects = store.projects
-      .filter((project) => containsPath(directory.path, project.path))
-      .toSorted((a, b) => compareLowercase(a.path, b.path));
-    const overrideProjectCount = projects.filter(hasOverrideRisk).length;
-    return {
-      directory,
-      projects,
-      projectCount: projects.length,
-      overrideProjectCount,
-      summary: directoryScanSummary(directory.enabled, projects.length, overrideProjectCount),
-    };
-  }),
+  store.directories
+    .map((directory) => {
+      const projects = store.projects
+        .filter((project) => containsPath(directory.path, project.path))
+        .filter(projectMatchesQuery)
+        .toSorted((a, b) => compareLowercase(a.path, b.path));
+      const overrideProjectCount = projects.filter(hasOverrideRisk).length;
+      return {
+        directory,
+        projects,
+        projectCount: projects.length,
+        overrideProjectCount,
+        summary: directoryScanSummary(directory.enabled, projects.length, overrideProjectCount),
+      };
+    })
+    .filter((card) => !searchingProjects.value || card.projectCount > 0),
 );
+
+/** Overrides table filtered with the same fuzzy query (issue #17). */
+const filteredOverrideRows = computed(() => {
+  if (!searchingProjects.value) {
+    return store.overrideRows;
+  }
+  const query = projectQuery.value.trim();
+  return store.overrideRows.filter(
+    (row) => fuzzyMatch(query, row.projectName) || fuzzyMatch(query, row.projectPath),
+  );
+});
 
 /** Dart watches `$HOME/.config/mise/config.toml` too;
  * the web layer discovers HOME best-effort inside the store. */
@@ -356,10 +388,18 @@ onBeforeUnmount(() => {
           管理扫描目录，只显示覆盖了全局版本的项目和版本差异。
         </p>
       </div>
-      <button type="button" class="app-button flex items-center gap-2" @click="refresh">
-        <AppIcon name="refresh" class="size-4" :class="{ 'animate-spin': store.scanning }" />
-        {{ store.scanning ? "扫描中..." : "重新扫描" }}
-      </button>
+      <div class="flex flex-wrap items-center gap-3">
+        <input
+          v-model="projectQuery"
+          type="text"
+          class="app-input w-full max-w-[240px]"
+          placeholder="搜索项目…"
+        />
+        <button type="button" class="app-button flex items-center gap-2" @click="refresh">
+          <AppIcon name="refresh" class="size-4" :class="{ 'animate-spin': store.scanning }" />
+          {{ store.scanning ? "扫描中..." : "重新扫描" }}
+        </button>
+      </div>
     </header>
 
     <AsyncStateView :loading="store.loading" :error="store.error">
@@ -494,7 +534,7 @@ onBeforeUnmount(() => {
                     />
                   </button>
                   <div
-                    v-show="expandedDirectories.has(card.directory.path)"
+                    v-show="searchingProjects || expandedDirectories.has(card.directory.path)"
                     class="border-t border-line/35 px-2.5 pb-1.5"
                   >
                     <div
@@ -504,7 +544,17 @@ onBeforeUnmount(() => {
                     >
                       <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
-                          <p class="text-sm font-bold text-ink-1">{{ project.name }}</p>
+                          <p class="text-sm font-bold text-ink-1">
+                            <span
+                              v-for="(segment, segmentIndex) in highlightMatches(
+                                project.name,
+                                projectQuery,
+                              )"
+                              :key="segmentIndex"
+                              :class="{ 'text-info': segment.hit }"
+                              >{{ segment.text }}</span
+                            >
+                          </p>
                           <p class="mt-1 break-all text-xs leading-relaxed text-ink-2">
                             {{ project.path }}
                           </p>
@@ -604,6 +654,13 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
               </article>
+
+              <p
+                v-if="searchingProjects && directoryCards.length === 0"
+                class="py-6 text-center text-sm text-ink-2"
+              >
+                没有匹配「{{ projectQuery.trim() }}」的项目
+              </p>
             </div>
           </div>
 
@@ -617,17 +674,21 @@ onBeforeUnmount(() => {
                 </p>
               </div>
               <StatusBadge
-                v-if="store.overrideRows.length > 0"
-                :label="`${store.overrideRows.length} 项`"
+                v-if="filteredOverrideRows.length > 0"
+                :label="`${filteredOverrideRows.length} 项`"
                 level="warning"
               />
             </div>
 
             <div
-              v-if="store.overrideRows.length === 0"
+              v-if="filteredOverrideRows.length === 0"
               class="mt-[18px] rounded-2xl border border-line bg-bg-soft/80 p-[18px] text-sm text-ink-2"
             >
-              暂无项目覆盖全局版本
+              {{
+                searchingProjects
+                  ? `没有匹配「${projectQuery.trim()}」的覆盖项目`
+                  : "暂无项目覆盖全局版本"
+              }}
             </div>
             <div v-else class="mt-[18px] overflow-x-auto">
               <div class="min-w-[980px]">
@@ -644,12 +705,22 @@ onBeforeUnmount(() => {
                 <div class="mt-3 flex flex-col gap-3">
                   <!-- Row. -->
                   <div
-                    v-for="row in store.overrideRows"
+                    v-for="row in filteredOverrideRows"
                     :key="`${row.projectPath}:${row.tool}`"
                     class="grid grid-cols-[260px_120px_170px_170px_260px] items-start gap-x-2 rounded-2xl border border-warning/25 bg-warning/10 px-3.5 py-3.5"
                   >
                     <div class="min-w-0">
-                      <p class="truncate font-bold text-ink-1">{{ row.projectName }}</p>
+                      <p class="truncate font-bold text-ink-1">
+                        <span
+                          v-for="(segment, segmentIndex) in highlightMatches(
+                            row.projectName,
+                            projectQuery,
+                          )"
+                          :key="segmentIndex"
+                          :class="{ 'text-info': segment.hit }"
+                          >{{ segment.text }}</span
+                        >
+                      </p>
                       <p class="mt-1.5 break-all text-xs leading-snug text-ink-2">
                         {{ row.projectPath }}
                       </p>

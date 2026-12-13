@@ -352,6 +352,8 @@ export const miseApi = {
   currentTools: () => invoke<MiseCurrentToolRef[]>("mise_current_tools"),
   outdated: () => invoke<Record<string, unknown>>("mise_outdated"),
   settings: () => invoke<Record<string, unknown>>("mise_settings"),
+  /** Resolved global config path (MISE_CONFIG_DIR / XDG_CONFIG_HOME aware). */
+  globalConfigPath: () => invoke<string>("mise_global_config_path"),
   environment: () => invoke<Record<string, string>>("mise_environment"),
   which: (subject: string) => invoke<MiseResolvedExecutableRef>("mise_which", { subject }),
   shellWhich: (subject: string) =>

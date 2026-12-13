@@ -116,11 +116,19 @@ impl MiseCliService {
             &selected,
             remote_load.latest_stable_version.as_deref(),
         );
-        let resolved_latest_stable = update_version
-            .clone()
-            .or_else(|| selected.first().map(|version| version.version.clone()))
-            .or(remote_load.latest_stable_version.clone())
-            .unwrap_or_else(|| tool.active_version.clone());
+        // “最新版本”从已知候选里取最大值:候选列表排除了当前激活版本,
+        // 直接取 selected.first 会让已停在最新版的工具显示成次新版本
+        // (issue #19 的第二张截图)。
+        let resolved_latest_stable = [
+            update_version.clone(),
+            selected.first().map(|version| version.version.clone()),
+            remote_load.latest_stable_version.clone(),
+            Some(tool.active_version.clone()),
+        ]
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| compare_tool_versions(a, b))
+        .unwrap_or_else(|| tool.active_version.clone());
         let resolved_latest_preview = selected
             .last()
             .map(|version| version.version.clone())
@@ -667,7 +675,7 @@ fn build_project_impacts(active: &MiseInstalledToolVersionRef) -> Vec<ToolProjec
         return Vec::new();
     };
 
-    let is_global = path.contains("/.config/mise/config.toml");
+    let is_global = is_global_mise_config_path(path);
     let project_name = if is_global {
         "全局配置".to_string()
     } else {
@@ -747,12 +755,53 @@ fn use_command(tool: &str, version: &str) -> String {
     format!("mise use {tool}@{version}")
 }
 
+/// Whether a config path points at the user's global mise config. Matches
+/// the stock `~/.config/mise/` location plus any `MISE_CONFIG_DIR` /
+/// `XDG_CONFIG_HOME` relocation (issue #22); separators are normalized so
+/// Windows paths compare cleanly.
+fn is_global_mise_config_path_with(
+    path: &str,
+    mise_config_dir: Option<&str>,
+    xdg_config_home: Option<&str>,
+) -> bool {
+    let normalized = path.replace('\\', "/").trim_end_matches('/').to_string();
+    if normalized.contains("/.config/mise/") {
+        return true;
+    }
+    let override_dir = mise_config_dir
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            xdg_config_home
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(|value| format!("{value}/mise"))
+        });
+    match override_dir {
+        Some(dir) => {
+            let dir = dir.replace('\\', "/");
+            let dir = dir.trim_end_matches('/');
+            normalized.starts_with(&format!("{dir}/"))
+        }
+        None => false,
+    }
+}
+
+fn is_global_mise_config_path(path: &str) -> bool {
+    is_global_mise_config_path_with(
+        path,
+        std::env::var("MISE_CONFIG_DIR").ok().as_deref(),
+        std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
+    )
+}
+
 /// A global config source upgrades the command
 /// to `mise use --global`.
 fn use_command_for_source(tool: &str, version: &str, source: Option<&MiseSourceRef>) -> String {
     let is_global = source
         .and_then(|source| source.path.as_deref())
-        .map(|path| path.contains("/.config/mise/"))
+        .map(is_global_mise_config_path)
         .unwrap_or(false);
     if is_global {
         format!("mise use --global {tool}@{version}")
@@ -781,7 +830,7 @@ fn format_source(source: Option<&MiseSourceRef>) -> String {
         let is_global = source
             .path
             .as_deref()
-            .map(|path| path.contains("/.config/mise/"))
+            .map(is_global_mise_config_path)
             .unwrap_or(false);
         if is_global {
             return "全局".to_string();
@@ -812,7 +861,7 @@ fn strategy_description(source: Option<&MiseSourceRef>) -> String {
     let is_global = source
         .path
         .as_deref()
-        .map(|path| path.contains("/.config/mise/"))
+        .map(is_global_mise_config_path)
         .unwrap_or(false);
     if is_global {
         "当前版本由全局 config.toml 或全局 mise.toml 决定，项目未覆盖时会直接继承。".to_string()
@@ -1341,6 +1390,44 @@ mod tests {
             hydrated.remote_versions.first().map(|v| v.version.as_str()),
             Some("temurin-21.0.11+9.0.LTS")
         );
+    }
+
+    /// issue #19:候选列表排除了激活版本,已停在最新版时“最新版本”不能再
+    /// 显示成次新版本。flutter 远端还混着 v 前缀旧 tag(#21)。
+    #[tokio::test]
+    async fn latest_stable_stays_on_active_version_when_already_latest() {
+        let query = FakeQuery::installed(vec![installed_ref(
+            "flutter",
+            "3.50.3",
+            true,
+            Some("flutter@3.50.3"),
+            Some(global_source()),
+        )]);
+        let base = service(FakeProcess::default(), query)
+            .fetch_tools()
+            .await
+            .expect("fetch tools");
+        let tool = base.into_iter().next().unwrap();
+
+        let query = FakeQuery {
+            remote: Some(vec![
+                remote_ref("flutter", "v1.12.13+hotfix.9"),
+                remote_ref("flutter", "3.44.8"),
+                remote_ref("flutter", "3.50.2"),
+                remote_ref("flutter", "3.50.3"),
+            ]),
+            ..FakeQuery::installed(vec![])
+        };
+        let hydrated = service(FakeProcess::default(), query)
+            .hydrate_tool_remote_state(tool)
+            .await;
+
+        assert_eq!(hydrated.latest_stable_version, "3.50.3");
+        assert_eq!(hydrated.update_version, None);
+        assert_eq!(
+            hydrated.remote_versions.first().map(|v| v.version.as_str()),
+            Some("3.50.2")
+        );
         assert!(!hydrated
             .remote_versions
             .iter()
@@ -1507,6 +1594,40 @@ mod tests {
         };
         assert_eq!(format_source(Some(&other)), " idiomatic");
         assert_eq!(format_source(None), "未知");
+    }
+
+    /// issue #22:全局来源判定要跟随 MISE_CONFIG_DIR / XDG_CONFIG_HOME 搬迁。
+    #[test]
+    fn global_config_path_detection_follows_xdg_relocations() {
+        use super::is_global_mise_config_path_with as is_global;
+        // 默认位置(含 Windows 反斜杠形态)。
+        assert!(is_global(
+            "/Users/demo/.config/mise/config.toml",
+            None,
+            None
+        ));
+        assert!(is_global(
+            "C:\\Users\\demo\\.config\\mise\\config.toml",
+            None,
+            None
+        ));
+        assert!(!is_global("/workspaces/app/mise.toml", None, None));
+        // 搬迁后的目录:目录内任意文件都算全局(含 config.*.toml 环境变体)。
+        assert!(is_global("/xdg/mise/config.toml", None, Some("/xdg")));
+        assert!(is_global(
+            "/xdg/mise/config.staging.toml",
+            None,
+            Some("/xdg")
+        ));
+        assert!(is_global(
+            "D:\\mise-conf\\config.toml",
+            Some("D:\\mise-conf"),
+            None
+        ));
+        // 未设置 override 时不误伤同形目录。
+        assert!(!is_global("/xdg/mise/config.toml", None, None));
+        // 空串视同未设置。
+        assert!(!is_global("/opt/mise/config.toml", Some("  "), Some("")));
     }
 
     #[test]

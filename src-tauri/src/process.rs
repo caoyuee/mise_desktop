@@ -656,6 +656,26 @@ impl MiseProcessApi for LocalMiseProcess {
     }
 
     async fn inspect_windows_shim_path(&self) -> WindowsShimPathStatus {
+        if !cfg!(windows) {
+            // The notice and fix script are Windows-specific; other platforms
+            // never qualify, and probing there would surface bogus warnings.
+            return WindowsShimPathStatus::unsupported();
+        }
+        // `mise doctor` is the single source of truth for `shims_on_path` and
+        // the real shims directory (it honors MISE_DATA_DIR/XDG_DATA_HOME, so
+        // custom install locations are no longer misreported — issue #22).
+        let request = {
+            let mut request = MiseCommandRequest::new(["doctor", "-J"]);
+            request.timeout = Duration::from_secs(15);
+            request
+        };
+        if let Ok(result) = self.run(&request).await {
+            if result.exit_code == 0 {
+                if let Some(status) = windows_shim_status_from_doctor(&result.stdout) {
+                    return status;
+                }
+            }
+        }
         inspect_windows_shim_path(
             std::env::var("LOCALAPPDATA").ok().as_deref(),
             std::env::var("PATH").ok().as_deref(),
@@ -724,6 +744,32 @@ pub fn inspect_windows_shim_path(
             Some(windows_shim_fix_command(Some(&shim_path))),
         )
     }
+}
+
+/// `mise doctor -J` → shim status: `shims_on_path` decides, and
+/// `dirs.shims` supplies the real shim directory for the fix command.
+/// Returns `None` when the payload is missing, malformed, or older than the
+/// fields we rely on — callers fall back to the PATH heuristic.
+pub fn windows_shim_status_from_doctor(stdout: &str) -> Option<WindowsShimPathStatus> {
+    let value: serde_json::Value = serde_json::from_str(stdout).ok()?;
+    let shims_on_path = value.get("shims_on_path")?.as_bool()?;
+    let shims_dir = value
+        .get("dirs")
+        .and_then(|dirs| dirs.get("shims"))
+        .and_then(|dir| dir.as_str())
+        .map(str::to_string)
+        .filter(|dir| !dir.is_empty());
+    if shims_on_path {
+        return Some(WindowsShimPathStatus::present(
+            shims_dir.unwrap_or_default(),
+        ));
+    }
+    let detail = "mise doctor 显示 shims_on_path 为 no：新的 cmd / PowerShell 会话里还不能直接调用 mise 管理的工具。 执行下面的命令后，重新打开终端即可生效。";
+    Some(WindowsShimPathStatus::missing(
+        shims_dir.clone(),
+        detail,
+        Some(windows_shim_fix_command(shims_dir.as_deref())),
+    ))
 }
 
 /// Normalize PATH entries for shim matching: trim, unify separators, drop
@@ -820,6 +866,56 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("当前还没法确认 Windows 终端是否已经接入 mise"));
+    }
+
+    /// issue #22:`mise doctor -J` 是唯一权威 —— shims 目录可以经
+    /// MISE_DATA_DIR/XDG_DATA_HOME 自定义,PATH 启发式只做兜底。
+    #[test]
+    fn doctor_json_decides_shim_status_and_targets_real_dir() {
+        let payload = serde_json::json!({
+            "version": "2026.12.6 windows-x64",
+            "activated": false,
+            "shims_on_path": true,
+            "dirs": {
+                "config": "C:\\Users\\demo\\.config\\mise",
+                "data": "D:\\mise-data",
+                "shims": "D:\\mise-data\\shims"
+            }
+        })
+        .to_string();
+        let status = windows_shim_status_from_doctor(&payload).unwrap();
+        assert!(!status.is_missing());
+        assert_eq!(status.shim_path.as_deref(), Some("D:\\mise-data\\shims"));
+
+        let payload = serde_json::json!({
+            "shims_on_path": false,
+            "dirs": { "shims": "C:\\Users\\demo\\AppData\\Local\\mise\\shims" }
+        })
+        .to_string();
+        let status = windows_shim_status_from_doctor(&payload).unwrap();
+        assert!(status.is_missing());
+        assert_eq!(
+            status.shim_path.as_deref(),
+            Some("C:\\Users\\demo\\AppData\\Local\\mise\\shims")
+        );
+        // 修复命令指向 doctor 报告的真实目录,而不是写死的 LOCALAPPDATA。
+        assert!(status
+            .command_preview
+            .as_deref()
+            .unwrap()
+            .contains("C:\\Users\\demo\\AppData\\Local\\mise\\shims"));
+        assert!(status
+            .detail
+            .as_deref()
+            .unwrap()
+            .contains("shims_on_path 为 no"));
+    }
+
+    #[test]
+    fn doctor_payload_without_required_fields_falls_back_to_none() {
+        assert!(windows_shim_status_from_doctor("not json").is_none());
+        assert!(windows_shim_status_from_doctor("{}").is_none());
+        assert!(windows_shim_status_from_doctor(r#"{"shims_on_path": "yes"}"#).is_none());
     }
 
     /// Runs `echo` through the raw executor to smoke-test spawn/timeout/exit

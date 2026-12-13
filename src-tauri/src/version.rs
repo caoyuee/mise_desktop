@@ -11,6 +11,22 @@ enum VersionToken {
     Text(String),
 }
 
+/// Drops a single leading `v`/`V` that is directly followed by a digit
+/// (`v1.12.13` == `1.12.13`). Remote catalogs mix bare and `v`-prefixed
+/// tags — e.g. flutter ships `v1.12.13+hotfix.9` alongside `3.50.3` — and
+/// treating `v` as a text token made it outrank every numeric token, so a
+/// years-old build won the "latest version" race (issues #21/#19).
+fn strip_version_prefix(input: &str) -> &str {
+    let bytes = input.as_bytes();
+    if matches!(bytes.first(), Some(b'v') | Some(b'V'))
+        && matches!(bytes.get(1), Some(c) if c.is_ascii_digit())
+    {
+        &input[1..]
+    } else {
+        input
+    }
+}
+
 impl VersionToken {
     fn compare(&self, other: &VersionToken) -> Ordering {
         match (self, other) {
@@ -76,8 +92,8 @@ fn remaining_token_weight(tokens: &[VersionToken], start: usize) -> u8 {
 }
 
 pub fn compare_tool_versions(left: &str, right: &str) -> Ordering {
-    let left_tokens = parse_tokens(left);
-    let right_tokens = parse_tokens(right);
+    let left_tokens = parse_tokens(strip_version_prefix(left));
+    let right_tokens = parse_tokens(strip_version_prefix(right));
     let limit = left_tokens.len().max(right_tokens.len());
 
     for index in 0..limit {
@@ -136,5 +152,20 @@ mod tests {
         // ordering then decides between pre-release suffixes.
         assert_eq!(compare_tool_versions("1.0.0beta", "1.0.0"), Greater);
         assert_eq!(compare_tool_versions("1.0.0beta1", "1.0.0beta2"), Less);
+    }
+
+    #[test]
+    fn strips_leading_v_prefix_so_tagged_builds_lose_the_race() {
+        // flutter 的远端目录混着 `v1.12.13+hotfix.9` 与 `3.50.3`;`v` 曾被当
+        // 成 text token 排在所有数字段之前,导致远古版本被当成最新(#21/#19)。
+        assert_eq!(compare_tool_versions("v1.12.13+hotfix.5", "3.44.8"), Less);
+        assert_eq!(
+            compare_tool_versions("3.50.3", "v1.12.13+hotfix.9"),
+            Greater
+        );
+        assert_eq!(compare_tool_versions("v1.2.3", "1.2.3"), Equal);
+        assert_eq!(compare_tool_versions("V2.0.0", "1.9.9"), Greater);
+        // 非 `v+数字` 形态的文本 token 不受影响。
+        assert_eq!(compare_tool_versions("1.0.0beta", "1.0.0"), Greater);
     }
 }

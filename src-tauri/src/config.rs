@@ -106,8 +106,7 @@ const PROXY_SETTING_DEFINITIONS: &[ProxySettingDefinition] = &[
     },
 ];
 
-const GLOBAL_CONFIG_DESCRIPTION: &str =
-    "查看或编辑 ~/.config/mise/config.toml，这里通常决定全局默认工具链和基础设置。";
+const GLOBAL_CONFIG_DESCRIPTION_PREFIX: &str = "查看或编辑全局 mise 配置文件";
 
 pub struct MiseConfigService {
     global_config_path_override: Option<String>,
@@ -138,10 +137,20 @@ impl MiseConfigService {
         if let Some(path) = &self.global_config_path_override {
             return path.clone();
         }
-        match std::env::var("HOME") {
-            Ok(home) if !home.is_empty() => format!("{home}/.config/mise/config.toml"),
-            _ => ".config/mise/config.toml".to_string(),
-        }
+        resolve_global_config_path(
+            std::env::var("MISE_CONFIG_DIR").ok().as_deref(),
+            std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
+            std::env::var("HOME").ok().as_deref(),
+        )
+    }
+
+    /// Copy that names the resolved global file so XDG users see their own
+    /// path instead of a hardcoded `~/.config/...`.
+    pub fn global_config_description(&self) -> String {
+        format!(
+            "{GLOBAL_CONFIG_DESCRIPTION_PREFIX}（{}），这里通常决定全局默认工具链和基础设置。",
+            self.global_config_path()
+        )
     }
 
     /// File read failures degrade to the
@@ -194,7 +203,7 @@ impl MiseConfigService {
             "全局 TOML",
             &paths.global_path,
             global_config.as_deref(),
-            GLOBAL_CONFIG_DESCRIPTION,
+            &self.global_config_description(),
         );
 
         let mut documents = vec![global_document.clone()];
@@ -262,7 +271,7 @@ impl MiseConfigService {
             "全局 TOML",
             &paths.global_path,
             None,
-            GLOBAL_CONFIG_DESCRIPTION,
+            &self.global_config_description(),
         )];
         if let (Some(project_path), Some(file_name)) = (
             paths.project_config_path.as_deref(),
@@ -355,6 +364,33 @@ impl MiseConfigService {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(path, normalize_content(next_content))
+    }
+}
+
+/// Mirrors mise's global-config resolution
+/// (`MISE_CONFIG_DIR`, then `XDG_CONFIG_HOME/mise`, else `~/.config/mise`),
+/// so users who relocate their config via XDG variables — the request in
+/// upstream issue #22 — get the same file the CLI edits.
+pub fn resolve_global_config_path(
+    mise_config_dir: Option<&str>,
+    xdg_config_home: Option<&str>,
+    home: Option<&str>,
+) -> String {
+    let trim_non_empty = |value: Option<&str>| -> Option<String> {
+        value
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+    };
+    if let Some(dir) = trim_non_empty(mise_config_dir) {
+        return format!("{dir}/config.toml");
+    }
+    if let Some(dir) = trim_non_empty(xdg_config_home) {
+        return format!("{dir}/mise/config.toml");
+    }
+    match trim_non_empty(home) {
+        Some(home) => format!("{home}/.config/mise/config.toml"),
+        None => ".config/mise/config.toml".to_string(),
     }
 }
 
@@ -1062,6 +1098,32 @@ pub(crate) fn build_diff_preview(before: &str, after: &str, path: &str) -> Strin
 
 #[cfg(test)]
 mod tests {
+
+    /// 上游 issue #22:XDG 用户把全局配置搬出了 `~/.config/mise`,GUI 必须跟随。
+    #[test]
+    fn resolves_global_config_path_like_mise() {
+        use super::resolve_global_config_path as resolve;
+        // MISE_CONFIG_DIR 优先于 XDG_CONFIG_HOME,再退回 ~/.config/mise。
+        assert_eq!(
+            resolve(Some("/opt/mise-conf"), Some("/xdg"), Some("/home/u")),
+            "/opt/mise-conf/config.toml"
+        );
+        assert_eq!(
+            resolve(None, Some("/xdg/conf"), Some("/home/u")),
+            "/xdg/conf/mise/config.toml"
+        );
+        assert_eq!(
+            resolve(None, None, Some("/home/u")),
+            "/home/u/.config/mise/config.toml"
+        );
+        // 空串与纯空白视同未设置。
+        assert_eq!(
+            resolve(Some("  "), Some(""), Some("/home/u")),
+            "/home/u/.config/mise/config.toml"
+        );
+        // 无 HOME 的降级路径保持原行为。
+        assert_eq!(resolve(None, None, None), ".config/mise/config.toml");
+    }
     use super::*;
     use std::collections::HashMap;
     use tempfile::tempdir;

@@ -355,6 +355,13 @@ pub async fn mise_windows_shim_status(
 }
 
 /// Global + project config summary.
+/// Resolved global config path (`MISE_CONFIG_DIR` / `XDG_CONFIG_HOME` aware —
+/// issue #22) so the frontend can read/watch the same file as the CLI.
+#[tauri::command]
+pub fn mise_global_config_path() -> String {
+    MiseConfigService::new().global_config_path()
+}
+
 #[tauri::command]
 pub fn mise_fetch_config_workspace(
     project_path: Option<String>,

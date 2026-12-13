@@ -18,8 +18,48 @@ import type {
   ToolRecord,
   ToolVersionRecord,
 } from "../lib/mise";
+import { fuzzyMatch, highlightMatches } from "../utils/fuzzy";
 
 const store = useToolsStore();
+
+// ---------------------------------------------------------------------------
+// Issue #17: client-side fuzzy filter over the displayed tool list.
+// ---------------------------------------------------------------------------
+
+const toolQuery = ref("");
+
+const filteredTools = computed<ToolRecord[]>(() => {
+  const query = toolQuery.value.trim();
+  if (query.length === 0) {
+    return store.displayTools;
+  }
+  return store.displayTools.filter(
+    (tool) => fuzzyMatch(query, tool.name) || fuzzyMatch(query, tool.id),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Issue #18: the detail workspace renders immediately from local store data;
+// only the remote-candidates region owns async loading / failure states, so
+// installed versions never wait on network data.
+// ---------------------------------------------------------------------------
+
+function remoteRegionLoading(tool: ToolRecord): boolean {
+  return store.loadingToolIds.has(tool.id);
+}
+
+function remoteRegionFailed(tool: ToolRecord): boolean {
+  return store.failedToolIds.has(tool.id);
+}
+
+function remoteFailureNotice(): InlineNotice {
+  return {
+    title: "远程版本读取失败",
+    message: "可能是网络暂时不可用，或 mise 数据源无响应。已安装版本不受影响，可点击重试。",
+    level: "warning",
+    commandPreview: null,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Page-level dialog state (Dart: page state + showActionPreviewDialog flow)
@@ -458,11 +498,21 @@ function contextLine(entry: HistoryEntry): string {
     <AsyncStateView :loading="store.toolsLoading" :error="store.toolsError">
       <!-- Tool list (Dart _ToolList / _ToolListItem) -->
       <div class="app-panel p-6">
-        <h3 class="app-heading text-xl text-ink-1">已安装</h3>
-        <p class="mt-1 text-sm text-ink-2">按工具查看当前版本，并按需加载可升级信息。</p>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="app-heading text-xl text-ink-1">已安装</h3>
+            <p class="mt-1 text-sm text-ink-2">按工具查看当前版本，并按需加载可升级信息。</p>
+          </div>
+          <input
+            v-model="toolQuery"
+            type="text"
+            class="app-input w-full max-w-[240px]"
+            placeholder="搜索工具…"
+          />
+        </div>
 
         <div class="mt-5 flex flex-col gap-3">
-          <div v-for="(tool, index) in store.displayTools" :key="tool.id" class="flex flex-col">
+          <div v-for="(tool, index) in filteredTools" :key="tool.id" class="flex flex-col">
             <button
               type="button"
               class="w-full cursor-pointer rounded-[22px] p-4 text-left transition-colors"
@@ -475,7 +525,14 @@ function contextLine(entry: HistoryEntry): string {
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
-                  <p class="truncate text-[17px] font-bold text-ink-1">{{ tool.name }}</p>
+                  <p class="truncate text-[17px] font-bold text-ink-1">
+                    <span
+                      v-for="(segment, segmentIndex) in highlightMatches(tool.name, toolQuery)"
+                      :key="segmentIndex"
+                      :class="{ 'text-info': segment.hit }"
+                      >{{ segment.text }}</span
+                    >
+                  </p>
                   <p class="mt-1 text-xs text-ink-2">{{ tool.category }}</p>
                   <p class="mt-1 max-w-full truncate text-[11px] text-ink-2">
                     已装 {{ tool.installedVersions.length }} 个版本 · 请求版本
@@ -502,52 +559,9 @@ function contextLine(entry: HistoryEntry): string {
 
             <Transition name="accordion">
               <div v-if="store.selectedToolId === tool.id" class="pb-5 pt-3">
-                <!-- Detail loading shell -->
-                <div
-                  v-if="store.loadingToolIds.has(tool.id)"
-                  class="flex items-center gap-3 rounded-[20px] border border-line bg-panel-raised/40 px-4 py-5"
-                >
-                  <span
-                    class="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-accent"
-                  />
-                  <div class="min-w-0">
-                    <p class="text-sm font-semibold text-ink-1">正在读取 {{ tool.name }} 的详情</p>
-                    <p class="mt-1 text-xs text-ink-2">远端版本和详细信息返回后，会在这里展开。</p>
-                  </div>
-                </div>
-
-                <!-- Detail failed shell -->
-                <div
-                  v-else-if="store.failedToolIds.has(tool.id)"
-                  class="rounded-[20px] border border-line bg-panel-raised/40 px-4 py-5"
-                >
-                  <div class="flex items-start gap-3">
-                    <span
-                      class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
-                      :style="{
-                        color: levelColor('warning'),
-                        backgroundColor: 'color-mix(in srgb, var(--warning) 14%, transparent)',
-                      }"
-                      >!</span
-                    >
-                    <div class="min-w-0 flex-1">
-                      <p class="text-sm font-bold text-ink-1">{{ tool.name }} 详情读取失败</p>
-                      <p class="mt-1 text-xs leading-relaxed text-ink-2">
-                        可能是远端版本同步暂时不可用，或者当前网络无法访问 mise 数据源。
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      class="app-button-secondary shrink-0 text-xs"
-                      @click="store.retryToolDetail(tool.id)"
-                    >
-                      重试
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Detail workspace -->
-                <div v-else class="flex flex-col gap-4">
+                <!-- Detail workspace (issue #18: renders immediately from
+                     local store data; only the remote section is async). -->
+                <div class="flex flex-col gap-4">
                   <!-- Hero panel -->
                   <div class="rounded-[20px] border border-line/36 bg-panel-raised/36 p-[18px]">
                     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -611,7 +625,7 @@ function contextLine(entry: HistoryEntry): string {
                   <!-- Installed versions inventory -->
                   <div class="rounded-[20px] border border-line/32 bg-panel-raised/24 p-[18px]">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <p class="app-heading text-[17px] text-ink-1">本机版本</p>
+                      <p class="app-heading text-[17px] text-ink-1">已安装版本</p>
                       <span class="text-xs text-ink-2">{{ tool.installedVersions.length }} 条</span>
                     </div>
                     <p class="mt-1 text-xs text-ink-2">已安装到本机，可直接切换。</p>
@@ -696,16 +710,60 @@ function contextLine(entry: HistoryEntry): string {
                     </div>
                   </div>
 
-                  <!-- Remote versions inventory -->
+                  <!-- Remote versions inventory (issue #18: async region) -->
                   <div class="rounded-[20px] border border-line/32 bg-panel-raised/24 p-[18px]">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <p class="app-heading text-[17px] text-ink-1">远端版本</p>
-                      <span class="text-xs text-ink-2">{{ tool.remoteVersions.length }} 条</span>
+                      <p class="app-heading text-[17px] text-ink-1">远程可升级</p>
+                      <span
+                        v-if="!remoteRegionLoading(tool) && !remoteRegionFailed(tool)"
+                        class="text-xs text-ink-2"
+                        >{{ tool.remoteVersions.length }} 条</span
+                      >
                     </div>
-                    <p class="mt-1 text-xs text-ink-2">可安装或升级的远端版本。</p>
+                    <p class="mt-1 text-xs text-ink-2">
+                      远程可安装或升级的版本，独立加载，不阻塞已安装列表。
+                    </p>
+
+                    <!-- Skeleton while the remote preview loads -->
+                    <div
+                      v-if="remoteRegionLoading(tool)"
+                      class="mt-3 flex flex-col gap-2.5"
+                      aria-hidden="true"
+                    >
+                      <div
+                        v-for="skeletonIndex in 3"
+                        :key="skeletonIndex"
+                        class="flex items-center gap-3 rounded-[16px] border border-line/30 bg-panel-raised/50 px-4 py-3.5"
+                      >
+                        <span
+                          class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-panel-muted"
+                        />
+                        <div class="min-w-0 flex-1">
+                          <span class="block h-3 w-28 animate-pulse rounded-full bg-panel-muted" />
+                          <span
+                            class="mt-2 block h-2.5 w-40 animate-pulse rounded-full bg-panel-muted/70"
+                          />
+                        </div>
+                        <span
+                          class="h-6 w-16 shrink-0 animate-pulse rounded-full bg-panel-muted/70"
+                        />
+                      </div>
+                      <p class="text-xs text-ink-2">
+                        正在读取远程可升级版本，已安装版本不受影响，可继续切换或卸载。
+                      </p>
+                    </div>
+
+                    <!-- Retryable failure: the installed region stays usable -->
+                    <div v-else-if="remoteRegionFailed(tool)" class="mt-3">
+                      <InlineNoticeBar
+                        :notice="remoteFailureNotice()"
+                        action-label="重试"
+                        :on-action="() => store.retryToolDetail(tool.id)"
+                      />
+                    </div>
 
                     <div
-                      v-if="tool.remoteVersions.length === 0"
+                      v-else-if="tool.remoteVersions.length === 0"
                       class="mt-3 rounded-[22px] border border-line bg-panel-raised/78 p-[18px]"
                     >
                       <div class="flex items-start gap-3">
@@ -795,8 +853,15 @@ function contextLine(entry: HistoryEntry): string {
               </div>
             </Transition>
 
-            <div v-if="index < store.displayTools.length - 1" class="h-px w-full bg-line/45" />
+            <div v-if="index < filteredTools.length - 1" class="h-px w-full bg-line/45" />
           </div>
+
+          <p
+            v-if="filteredTools.length === 0 && toolQuery.trim().length > 0"
+            class="py-6 text-center text-sm text-ink-2"
+          >
+            没有匹配「{{ toolQuery.trim() }}」的工具
+          </p>
         </div>
       </div>
     </AsyncStateView>

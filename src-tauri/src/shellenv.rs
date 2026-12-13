@@ -89,12 +89,12 @@ fn is_valid_environment_key(key: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 /// Read the proxy
-/// environment from `$HOME/.config/mise/config.toml`'s `[env]` section.
+/// environment from the resolved global mise config's `[env]` section
+/// (`MISE_CONFIG_DIR` / `XDG_CONFIG_HOME` relocations included — issue #22).
 pub fn read_configured_mise_proxy_environment() -> HashMap<String, String> {
-    let Some(home) = home_directory() else {
+    let Some(config_path) = global_mise_config_path() else {
         return HashMap::new();
     };
-    let config_path = format!("{home}/.config/mise/config.toml");
     match std::fs::read_to_string(&config_path) {
         Ok(content) => parse_mise_proxy_environment_from_config(&content),
         Err(_) => HashMap::new(),
@@ -130,10 +130,14 @@ fn home_directory() -> Option<String> {
         .find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))
 }
 
-/// (exposed for diagnostics).
-#[allow(dead_code)] // P2: consumed by the config layer when reading global settings.
+/// (exposed for diagnostics). Resolves like mise itself:
+/// `MISE_CONFIG_DIR` → `XDG_CONFIG_HOME/mise` → `~/.config/mise` (#22).
 pub fn global_mise_config_path() -> Option<String> {
-    home_directory().map(|home| format!("{home}/.config/mise/config.toml"))
+    Some(crate::config::resolve_global_config_path(
+        std::env::var("MISE_CONFIG_DIR").ok().as_deref(),
+        std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
+        home_directory().as_deref(),
+    ))
 }
 
 fn extract_toml_section(content: &str, section_name: &str) -> Option<String> {
