@@ -38,10 +38,8 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": [
-        "https://github.com/{REPO_OWNER}/mise-desktop/releases/latest/download/latest.json"
-      ],
-      "pubkey": ""
+      "endpoints": ["https://github.com/caoyuee/mise_desktop/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRFNDhGNkMxMzcwMTNEMjUKUldRbFBRRTN3ZlpJVGl2TUp0bVFacHZLOEtPV2dTL2VGS3hUU0ovd0RHZkJrbWV6WEREKzJBa0gK"
     }
   }
 }
