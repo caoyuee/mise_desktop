@@ -6,6 +6,7 @@ mod domain;
 mod history;
 mod models;
 mod process;
+mod project_scan;
 mod query;
 mod scan_directory;
 mod shellenv;
@@ -32,6 +33,7 @@ pub fn run() {
             commands::mise::mise_shell_environment,
             commands::mise::mise_executable_path,
             commands::mise::mise_windows_shim_status,
+            commands::mise::mise_fetch_projects,
             commands::mise::mise_run_action_script,
             commands::mise::mise_fetch_history,
             commands::mise::mise_append_history_entry,

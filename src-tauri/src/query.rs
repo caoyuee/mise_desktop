@@ -24,6 +24,12 @@ pub trait MiseQueryApi: Send + Sync {
     async fn fetch_installed_tools(
         &self,
     ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError>;
+    /// Port of the Dart overload with `workingDirectory:` (project scans run
+    /// mise inside the workspace so its config resolution kicks in).
+    async fn fetch_installed_tools_in(
+        &self,
+        working_directory: &str,
+    ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError>;
     async fn fetch_current_tools(&self) -> Result<Vec<MiseCurrentToolRef>, MiseProcessError>;
     async fn fetch_remote_versions(
         &self,
@@ -71,6 +77,22 @@ impl MiseQueryApi for LocalMiseQuery {
         let result = self
             .process
             .run(&MiseCommandRequest::new(["ls", "--json"]))
+            .await?;
+        let tools = parse_installed_tools(&result.stdout)
+            .ok_or_else(|| Self::parse_error("ls --json", &result))?;
+        Ok(tools)
+    }
+
+    async fn fetch_installed_tools_in(
+        &self,
+        working_directory: &str,
+    ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError> {
+        let result = self
+            .process
+            .run(
+                &MiseCommandRequest::new(["ls", "--json"])
+                    .with_working_directory(working_directory),
+            )
             .await?;
         let tools = parse_installed_tools(&result.stdout)
             .ok_or_else(|| Self::parse_error("ls --json", &result))?;

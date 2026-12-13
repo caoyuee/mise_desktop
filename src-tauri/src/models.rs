@@ -846,3 +846,84 @@ pub(crate) fn file_name_for_path(path: &str) -> String {
         .unwrap_or(path)
         .to_string()
 }
+
+// ---------------------------------------------------------------------------
+// Project scan (P4 — port of the project classes in app_models.dart)
+// ---------------------------------------------------------------------------
+
+/// Port of `class ProjectToolBinding`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectToolBinding {
+    pub name: String,
+    pub project_version: String,
+    pub global_version: String,
+    pub source: String,
+    #[serde(default)]
+    pub declared_in_project: bool,
+    #[serde(default)]
+    pub declared_in_global: bool,
+}
+
+impl ProjectToolBinding {
+    /// Port of `overridesGlobal`.
+    pub fn overrides_global(&self) -> bool {
+        self.declared_in_project
+            && self.declared_in_global
+            && self.project_version != self.global_version
+    }
+}
+
+/// Port of `class ProjectRecord`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectRecord {
+    pub name: String,
+    pub path: String,
+    pub scan_root_path: String,
+    pub config_path: String,
+    #[serde(default)]
+    pub config_paths: Vec<String>,
+    pub environment: String,
+    pub last_scan: String,
+    pub command_preview: String,
+    pub bindings: Vec<ProjectToolBinding>,
+    pub level: HealthLevel,
+    pub notes: String,
+}
+
+impl ProjectRecord {
+    /// Port of `declaredToolCount`.
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
+    pub fn declared_tool_count(&self) -> usize {
+        self.bindings
+            .iter()
+            .filter(|binding| binding.declared_in_project)
+            .count()
+    }
+
+    /// Port of `overrideCount`.
+    pub fn override_count(&self) -> usize {
+        self.bindings
+            .iter()
+            .filter(|binding| binding.overrides_global())
+            .count()
+    }
+
+    /// Port of `projectOnlyToolCount`.
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
+    pub fn project_only_tool_count(&self) -> usize {
+        self.bindings
+            .iter()
+            .filter(|binding| binding.declared_in_project && !binding.declared_in_global)
+            .count()
+    }
+
+    /// Port of `hasOverrideRisk`.
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5
+    pub fn has_override_risk(&self) -> bool {
+        self.bindings
+            .iter()
+            .any(|binding| binding.overrides_global())
+    }
+}

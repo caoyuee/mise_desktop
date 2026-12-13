@@ -10,10 +10,11 @@ use crate::history::HistoryStore;
 use crate::models::{
     ConfigDocumentData, ConfigProxySettingsUpdate, ConfigRuntimeSettingsUpdate, ConfigSavePreview,
     ConfigWorkspaceData, DashboardToolSummary, EnvironmentSignal, HistoryEntry, MiseCurrentToolRef,
-    MiseRemoteToolVersionRef, MiseResolvedExecutableRef, ScanDirectoryRecord,
+    MiseRemoteToolVersionRef, MiseResolvedExecutableRef, ProjectRecord, ScanDirectoryRecord,
     ShellEnvironmentLoadResult, ToolRecord, WindowsShimPathStatus,
 };
 use crate::process::{LocalMiseProcess, MiseProcessApi};
+use crate::project_scan::LocalProjectScan;
 use crate::query::{LocalMiseQuery, MiseQueryApi};
 use crate::scan_directory::ScanDirectoryStore;
 use serde_json::{json, Value};
@@ -31,6 +32,7 @@ pub struct MiseState {
     action: MiseActionRunner,
     history: HistoryStore,
     scan_directories: ScanDirectoryStore,
+    project_scan: LocalProjectScan,
 }
 
 impl MiseState {
@@ -40,6 +42,7 @@ impl MiseState {
         let query: Arc<dyn MiseQueryApi> = Arc::new(LocalMiseQuery::new(process.clone()));
         let service = MiseCliService::new(process.clone(), query.clone());
         let action = MiseActionRunner::new(process.clone());
+        let project_scan = LocalProjectScan::new(query.clone());
         Self {
             process,
             query,
@@ -47,12 +50,24 @@ impl MiseState {
             action,
             history: HistoryStore::default(),
             scan_directories: ScanDirectoryStore::default(),
+            project_scan,
         }
     }
 }
 
 /// Port of `MiseActionService.runScript` — streams progress as
 /// `mise-action-progress` window events and returns the full result.
+/// Port of `ProjectScanService.fetchProjects` — scans the enabled roots for
+/// mise workspaces and resolves each tool binding against the global config
+/// and live `mise ls` output run inside the workspace.
+#[tauri::command]
+pub async fn mise_fetch_projects(
+    state: State<'_, MiseState>,
+    directories: Vec<ScanDirectoryRecord>,
+) -> Result<Vec<ProjectRecord>, String> {
+    Ok(state.project_scan.fetch_projects(&directories).await)
+}
+
 #[tauri::command]
 pub async fn mise_run_action_script(
     app: AppHandle,

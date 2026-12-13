@@ -1094,6 +1094,13 @@ mod tests {
             Ok(self.installed.clone())
         }
 
+        async fn fetch_installed_tools_in(
+            &self,
+            _working_directory: &str,
+        ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError> {
+            Ok(self.installed.clone())
+        }
+
         async fn fetch_current_tools(&self) -> Result<Vec<MiseCurrentToolRef>, MiseProcessError> {
             Ok(self.current.clone())
         }
@@ -1240,6 +1247,17 @@ mod tests {
         impl MiseQueryApi for FailingQuery {
             async fn fetch_installed_tools(
                 &self,
+            ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError>
+            {
+                Err(MiseProcessError::new(
+                    "Unable to launch mise CLI from the desktop app.",
+                    "no such file or directory".to_string(),
+                    -1,
+                ))
+            }
+            async fn fetch_installed_tools_in(
+                &self,
+                _working_directory: &str,
             ) -> Result<BTreeMap<String, Vec<MiseInstalledToolVersionRef>>, MiseProcessError>
             {
                 Err(MiseProcessError::new(
