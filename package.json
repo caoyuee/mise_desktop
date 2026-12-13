@@ -1,0 +1,35 @@
+{
+  "name": "mise-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "mise-desktop — Tauri desktop app for visualizing and managing mise environments",
+  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+
+    "legacy:help": "cat ./scripts/README.md",
+    "legacy:macos:release:app": "bash ./scripts/package_macos_release_app.sh",
+    "legacy:windows:release:zip": "node ./scripts/package_windows_release_zip.mjs",
+    "legacy:linux:release:tar": "node ./scripts/package_linux_release.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.5.0",
+    "pinia": "^3.0.0",
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@tauri-apps/cli": "^2.9.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.0",
+    "vite": "^7.0.0",
+    "vue-tsc": "^3.0.0"
+  }
+}

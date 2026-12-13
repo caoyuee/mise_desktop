@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --panel-soft: #f8fafc;
+  --line: #e4e9f0;
+  --ink-1: #17202b;
+  --ink-2: #5b6b7f;
+  --ink-3: #93a1b3;
+  --accent: #0e9f6e;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(14, 159, 110, 0.12);
+}
+
+.dark {
+  --bg: #0b0f14;
+  --panel: #111823;
+  --panel-soft: #151d29;
+  --line: #1f2a38;
+  --ink-1: #e8eef6;
+  --ink-2: #9fb0c3;
+  --ink-3: #64798f;
+  --accent: #34d399;
+  --accent-ink: #06281c;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+}
+
+@theme inline {
+  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-soft: var(--panel-soft);
+  --color-line: var(--line);
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

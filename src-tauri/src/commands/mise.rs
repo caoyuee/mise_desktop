@@ -1,0 +1,189 @@
+//! Command layer: thin Tauri handlers that delegate to the domain services.
+//! All state lives in `MiseState` (process + query seams), so the frontend
+//! sees a stable command surface regardless of the backend implementation.
+
+use crate::domain::MiseCliService;
+use crate::models::{
+    DashboardToolSummary, EnvironmentSignal, MiseCurrentToolRef, MiseRemoteToolVersionRef,
+    MiseResolvedExecutableRef, ShellEnvironmentLoadResult, ToolRecord, WindowsShimPathStatus,
+};
+use crate::process::{LocalMiseProcess, MiseProcessApi};
+use crate::query::{LocalMiseQuery, MiseQueryApi};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+use tauri::State;
+
+/// Shared application state, port of the Dart service singletons.
+pub struct MiseState {
+    process: Arc<dyn MiseProcessApi>,
+    query: Arc<dyn MiseQueryApi>,
+    service: MiseCliService,
+}
+
+impl MiseState {
+    pub fn new(configured_executable_path: Option<String>) -> Self {
+        let process: Arc<dyn MiseProcessApi> =
+            Arc::new(LocalMiseProcess::new(configured_executable_path));
+        let query: Arc<dyn MiseQueryApi> = Arc::new(LocalMiseQuery::new(process.clone()));
+        let service = MiseCliService::new(process.clone(), query.clone());
+        Self {
+            process,
+            query,
+            service,
+        }
+    }
+}
+
+fn error_message(error: crate::process::MiseProcessError) -> String {
+    error.to_string()
+}
+
+/// Port of the P0 `mise_version` smoke command (kept for the version chip).
+#[tauri::command]
+pub async fn mise_version(state: State<'_, MiseState>) -> Result<String, String> {
+    let result = state
+        .process
+        .run(&crate::process::MiseCommandRequest::new(["--version"]))
+        .await
+        .map_err(error_message)?;
+    Ok(result.stdout.trim().to_string())
+}
+
+/// Port of `MiseCliService.fetchTools` + hydration of every tool.
+#[tauri::command]
+pub async fn mise_fetch_tools(state: State<'_, MiseState>) -> Result<Vec<ToolRecord>, String> {
+    let tools = state.service.fetch_tools().await.map_err(error_message)?;
+    let mut hydrated = Vec::with_capacity(tools.len());
+    for tool in tools {
+        hydrated.push(state.service.hydrate_tool_remote_state(tool).await);
+    }
+    Ok(hydrated)
+}
+
+/// Port of `MiseCliService.hydrateToolRemoteState` for one tool record.
+#[tauri::command]
+pub async fn mise_hydrate_tool(
+    state: State<'_, MiseState>,
+    tool: ToolRecord,
+) -> Result<ToolRecord, String> {
+    Ok(state.service.hydrate_tool_remote_state(tool).await)
+}
+
+/// Port of `MiseCliService.fetchEnvironmentSignals`.
+#[tauri::command]
+pub async fn mise_environment_signals(
+    state: State<'_, MiseState>,
+) -> Result<Vec<EnvironmentSignal>, String> {
+    Ok(state.service.fetch_environment_signals().await)
+}
+
+/// Port of `MiseCliService.fetchDashboardToolSummary`.
+#[tauri::command]
+pub async fn mise_dashboard_tool_summary(
+    state: State<'_, MiseState>,
+) -> Result<DashboardToolSummary, String> {
+    Ok(state.service.fetch_dashboard_tool_summary().await)
+}
+
+/// Port of `MiseQueryService.fetchCurrentTools`.
+#[tauri::command]
+pub async fn mise_current_tools(
+    state: State<'_, MiseState>,
+) -> Result<Vec<MiseCurrentToolRef>, String> {
+    state
+        .query
+        .fetch_current_tools()
+        .await
+        .map_err(error_message)
+}
+
+/// Port of `MiseQueryService.fetchOutdated`.
+#[tauri::command]
+pub async fn mise_outdated(
+    state: State<'_, MiseState>,
+) -> Result<BTreeMap<String, Value>, String> {
+    state.query.fetch_outdated().await.map_err(error_message)
+}
+
+/// Port of `MiseQueryService.fetchSettings`.
+#[tauri::command]
+pub async fn mise_settings(state: State<'_, MiseState>) -> Result<Value, String> {
+    state.query.fetch_settings().await.map_err(error_message)
+}
+
+/// Port of `MiseQueryService.fetchEnvironment`.
+#[tauri::command]
+pub async fn mise_environment(
+    state: State<'_, MiseState>,
+) -> Result<HashMap<String, String>, String> {
+    state.query.fetch_environment().await.map_err(error_message)
+}
+
+/// Port of `MiseQueryService.fetchExecutable`.
+#[tauri::command]
+pub async fn mise_which(
+    state: State<'_, MiseState>,
+    subject: String,
+) -> Result<MiseResolvedExecutableRef, String> {
+    state
+        .query
+        .fetch_executable(&subject)
+        .await
+        .map_err(error_message)
+}
+
+/// Port of `MiseQueryService.fetchShellExecutable`.
+#[tauri::command]
+pub async fn mise_shell_which(
+    state: State<'_, MiseState>,
+    subject: String,
+) -> Result<MiseResolvedExecutableRef, String> {
+    state
+        .query
+        .fetch_shell_executable(&subject)
+        .await
+        .map_err(error_message)
+}
+
+/// Port of `MiseQueryService.fetchRemoteVersions`.
+#[tauri::command]
+pub async fn mise_ls_remote(
+    state: State<'_, MiseState>,
+    tool: String,
+) -> Result<Vec<MiseRemoteToolVersionRef>, String> {
+    state
+        .query
+        .fetch_remote_versions(&tool)
+        .await
+        .map_err(error_message)
+}
+
+/// Port of `MiseProcessService.inspectShellEnvironment`.
+#[tauri::command]
+pub async fn mise_shell_environment(
+    state: State<'_, MiseState>,
+) -> Result<ShellEnvironmentLoadResult, String> {
+    Ok(state.process.inspect_shell_environment().await)
+}
+
+/// Port of `MiseProcessService.resolveExecutablePath`.
+#[tauri::command]
+pub async fn mise_executable_path(state: State<'_, MiseState>) -> Result<Value, String> {
+    let path = state.process.resolve_executable_path().await;
+    let configured = state.process.configured_executable_path();
+    let install_command = state.process.recommended_install_command();
+    Ok(json!({
+        "resolvedPath": path,
+        "configuredPath": configured,
+        "recommendedInstallCommand": install_command,
+    }))
+}
+
+/// Port of `MiseProcessService.inspectWindowsShimPath`.
+#[tauri::command]
+pub async fn mise_windows_shim_status(
+    state: State<'_, MiseState>,
+) -> Result<WindowsShimPathStatus, String> {
+    Ok(state.process.inspect_windows_shim_path().await)
+}

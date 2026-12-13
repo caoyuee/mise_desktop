@@ -1,0 +1,430 @@
+//! Domain models ported from `lib/models/app_models.dart` and the query refs
+//! from `lib/services/mise_query_service.dart`.
+//!
+//! All structs serialize with camelCase keys so the frontend TypeScript types
+//! mirror this file one to one.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+// ---------------------------------------------------------------------------
+// Health level
+// ---------------------------------------------------------------------------
+
+/// Port of `enum HealthLevel`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HealthLevel {
+    Healthy,
+    Info,
+    Warning,
+    Critical,
+}
+
+impl HealthLevel {
+    /// Port of `HealthLevelPresentation.label`.
+    #[allow(dead_code)] // P3: surfaced by the frontend health badges (Dart parity).
+    pub fn label(self) -> &'static str {
+        match self {
+            HealthLevel::Healthy => "正常",
+            HealthLevel::Info => "提示",
+            HealthLevel::Warning => "注意",
+            HealthLevel::Critical => "风险",
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shared value objects
+// ---------------------------------------------------------------------------
+
+/// Port of `class EnvironmentSignal`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvironmentSignal {
+    pub title: String,
+    pub value: String,
+    pub detail: String,
+    pub level: HealthLevel,
+}
+
+/// Port of `class InlineNotice`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InlineNotice {
+    pub title: String,
+    pub message: String,
+    pub level: HealthLevel,
+    pub command_preview: Option<String>,
+}
+
+/// Port of `enum ToolRemoteState`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ToolRemoteState {
+    #[default]
+    Pending,
+    Ready,
+    Unavailable,
+}
+
+/// Port of `class ToolVersionRecord`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolVersionRecord {
+    pub version: String,
+    pub channel: String,
+    pub note: String,
+    pub command_preview: String,
+    pub level: HealthLevel,
+    #[serde(default)]
+    pub is_installed: bool,
+    #[serde(default)]
+    pub is_active: bool,
+    #[serde(default)]
+    pub is_recommended: bool,
+    #[serde(default)]
+    pub is_alias: bool,
+}
+
+/// Port of `class ToolProjectImpact`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolProjectImpact {
+    pub project_name: String,
+    pub path: String,
+    pub requested_version: String,
+    pub resolved_version: String,
+    pub reason: String,
+    pub level: HealthLevel,
+}
+
+/// Port of `class ToolCommandAction`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolCommandAction {
+    pub label: String,
+    pub summary: String,
+    pub command: String,
+    pub level: HealthLevel,
+}
+
+/// Port of `class ToolRecord`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolRecord {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub description: String,
+    pub active_version: String,
+    pub requested_version: String,
+    pub source: String,
+    pub strategy: String,
+    pub latest_stable_version: String,
+    pub latest_preview_version: String,
+    pub installed_versions: Vec<ToolVersionRecord>,
+    pub remote_versions: Vec<ToolVersionRecord>,
+    pub project_impacts: Vec<ToolProjectImpact>,
+    pub quick_actions: Vec<ToolCommandAction>,
+    pub command_preview: String,
+    pub level: HealthLevel,
+    #[serde(default)]
+    pub notices: Vec<InlineNotice>,
+    #[serde(default)]
+    pub update_version: Option<String>,
+    #[serde(default)]
+    pub remote_state: ToolRemoteState,
+}
+
+impl ToolRecord {
+    /// Port of `ToolRecord.copyWith` restricted to the fields the hydration
+    /// step may change; everything else is carried over verbatim.
+    pub fn with_remote_state(
+        mut self,
+        latest_stable_version: String,
+        latest_preview_version: String,
+        remote_versions: Vec<ToolVersionRecord>,
+        quick_actions: Vec<ToolCommandAction>,
+        command_preview: String,
+        level: HealthLevel,
+        notices: Vec<InlineNotice>,
+        update_version: Option<String>,
+        remote_state: ToolRemoteState,
+    ) -> Self {
+        self.latest_stable_version = latest_stable_version;
+        self.latest_preview_version = latest_preview_version;
+        self.remote_versions = remote_versions;
+        self.quick_actions = quick_actions;
+        self.command_preview = command_preview;
+        self.level = level;
+        self.notices = notices;
+        self.update_version = update_version;
+        self.remote_state = remote_state;
+        self
+    }
+}
+
+/// Port of `class DashboardToolSummary`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardToolSummary {
+    pub active_tool_count: u32,
+    pub installed_tool_count: u32,
+    pub command_preview: String,
+}
+
+// ---------------------------------------------------------------------------
+// Query service refs (mise --json payloads)
+// ---------------------------------------------------------------------------
+
+/// Port of `class MiseSourceRef`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MiseSourceRef {
+    #[serde(rename = "type")]
+    pub source_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+}
+
+/// Port of `class MiseInstalledToolVersionRef`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct MiseInstalledToolVersionRef {
+    pub tool: String,
+    pub version: String,
+    #[serde(default)]
+    pub installed: bool,
+    #[serde(default)]
+    pub active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<MiseSourceRef>,
+}
+
+/// Port of `class MiseRemoteToolVersionRef`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MiseRemoteToolVersionRef {
+    pub tool: String,
+    pub version: String,
+    #[serde(default)]
+    pub rolling: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+}
+
+/// Port of `class MiseCurrentToolRef`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MiseCurrentToolRef {
+    pub tool: String,
+    pub version: String,
+    pub raw_line: String,
+}
+
+/// Port of `class MiseResolvedExecutableRef`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MiseResolvedExecutableRef {
+    pub subject: String,
+    pub command: String,
+    pub exit_code: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl MiseResolvedExecutableRef {
+    /// Port of `MiseResolvedExecutableRef.resolvedPath`.
+    pub fn resolved_path(&self) -> Option<String> {
+        let lines: Vec<&str> = self
+            .stdout
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect();
+        if lines.is_empty() {
+            return None;
+        }
+
+        for line in lines.iter().rev() {
+            if looks_like_executable_path(line) {
+                return Some((*line).to_string());
+            }
+        }
+
+        lines.last().map(|line| (*line).to_string())
+    }
+
+    /// Port of `MiseResolvedExecutableRef.isResolved`.
+    #[allow(dead_code)] // P2: consulted by the tool action layer.
+    pub fn is_resolved(&self) -> bool {
+        self.exit_code == 0 && self.resolved_path().is_some()
+    }
+}
+
+fn looks_like_executable_path(value: &str) -> bool {
+    if value.starts_with('/') || value.starts_with("\\\\") {
+        return true;
+    }
+    // Port of RegExp(r'^[A-Za-z]:[\\/]')
+    let bytes = value.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'/' || bytes[2] == b'\\')
+}
+
+// ---------------------------------------------------------------------------
+// Shell environment inspection
+// ---------------------------------------------------------------------------
+
+/// Port of `enum ShellEnvironmentSource`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShellEnvironmentSource {
+    Shell,
+    #[default]
+    DesktopFallback,
+    Unsupported,
+}
+
+/// Port of `class ShellEnvironmentLoadResult`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ShellEnvironmentLoadResult {
+    pub source: ShellEnvironmentSource,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<HashMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl ShellEnvironmentLoadResult {
+    pub fn fallback(detail: &str) -> Self {
+        Self {
+            source: ShellEnvironmentSource::DesktopFallback,
+            environment: None,
+            detail: Some(detail.to_string()),
+        }
+    }
+
+    /// Successful capture from a login shell.
+    pub fn from_login_shell(environment: HashMap<String, String>) -> Self {
+        Self {
+            source: ShellEnvironmentSource::Shell,
+            environment: Some(environment),
+            detail: None,
+        }
+    }
+
+    /// Port of the Windows `unsupported` result.
+    #[allow(dead_code)] // P2: used on platforms without login-shell probing (Dart parity).
+    pub fn unsupported() -> Self {
+        Self {
+            source: ShellEnvironmentSource::Unsupported,
+            environment: None,
+            detail: None,
+        }
+    }
+
+    /// The captured environment, or an empty map for fallback results.
+    pub fn environment(&self) -> HashMap<String, String> {
+        self.environment.clone().unwrap_or_default()
+    }
+
+    /// Port of `ShellEnvironmentLoadResult.isFromShell`.
+    pub fn is_from_shell(&self) -> bool {
+        self.source == ShellEnvironmentSource::Shell
+    }
+}
+
+/// Port of `enum WindowsShimPathSource`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WindowsShimPathSource {
+    Present,
+    Missing,
+    Unsupported,
+}
+
+/// Port of `class WindowsShimPathStatus`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WindowsShimPathStatus {
+    pub source: WindowsShimPathSource,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shim_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_preview: Option<String>,
+}
+
+impl WindowsShimPathStatus {
+    #[allow(dead_code)] // P2: used on platforms without shim probing (Dart parity).
+    pub fn unsupported() -> Self {
+        Self {
+            source: WindowsShimPathSource::Unsupported,
+            shim_path: None,
+            detail: None,
+            command_preview: None,
+        }
+    }
+
+    pub fn present(shim_path: impl Into<String>) -> Self {
+        Self {
+            source: WindowsShimPathSource::Present,
+            shim_path: Some(shim_path.into()),
+            detail: None,
+            command_preview: None,
+        }
+    }
+
+    pub fn missing(
+        shim_path: Option<String>,
+        detail: impl Into<String>,
+        command_preview: Option<String>,
+    ) -> Self {
+        Self {
+            source: WindowsShimPathSource::Missing,
+            shim_path,
+            detail: Some(detail.into()),
+            command_preview,
+        }
+    }
+
+    /// Port of `WindowsShimPathStatus.isMissing`.
+    pub fn is_missing(&self) -> bool {
+        self.source == WindowsShimPathSource::Missing
+    }
+}
+
+/// Port of `class MiseFailureDiagnosis`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MiseFailureDiagnosis {
+    pub summary: String,
+    pub detail: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Port of `extracts resolved executable path from noisy shell output`.
+    #[test]
+    fn extracts_resolved_executable_path_from_noisy_shell_output() {
+        let resolved = MiseResolvedExecutableRef {
+            subject: "node".to_string(),
+            command: "command -v node".to_string(),
+            exit_code: 0,
+            stdout: "Last login: Thu May  7 09:00:00 on ttys000\n\
+                     /Users/demo/.local/share/mise/shims/node\n"
+                .to_string(),
+            stderr: String::new(),
+        };
+
+        assert_eq!(
+            resolved.resolved_path(),
+            Some("/Users/demo/.local/share/mise/shims/node".to_string())
+        );
+    }
+}
