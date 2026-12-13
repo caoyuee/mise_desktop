@@ -36,9 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Version comes from package.json `packageManager` (single source).
       - uses: pnpm/action-setup@v4
-        with:
-          version: 12
 
       - uses: actions/setup-node@v6
         with:
