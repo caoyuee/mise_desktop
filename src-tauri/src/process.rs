@@ -11,11 +11,11 @@ use crate::shellenv::{
     shell_fallback, shell_path, ShellFallbackKind, SHELL_ENVIRONMENT_END_MARKER,
     SHELL_ENVIRONMENT_START_MARKER,
 };
-use tokio::io::AsyncBufReadExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::io::AsyncBufReadExt;
 
 /// Default request timeout, mirroring `MiseCommandRequest` (30s).
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
@@ -68,6 +68,12 @@ impl MiseCommandRequest {
     #[allow(dead_code)] // P2: shell-wrapped exec for tools needing interactive env.
     pub fn with_prefer_shell_execution(mut self) -> Self {
         self.prefer_shell_execution = true;
+        self
+    }
+
+    /// Overrides the default command timeout (actions use 6 minutes).
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
         self
     }
 
@@ -203,8 +209,7 @@ pub trait MiseProcessApi: Send + Sync {
     ) -> Result<MiseProcessResult, MiseProcessError>;
     /// Runs a raw login-shell capture script (used by `fetchShellExecutable`
     /// and the shell environment probe; not a mise invocation).
-    async fn run_shell_capture(&self, script: &str)
-        -> Result<MiseProcessResult, MiseProcessError>;
+    async fn run_shell_capture(&self, script: &str) -> Result<MiseProcessResult, MiseProcessError>;
     async fn resolve_executable_path(&self) -> String;
     async fn inspect_shell_environment(&self) -> ShellEnvironmentLoadResult;
     async fn inspect_windows_shim_path(&self) -> WindowsShimPathStatus;
@@ -360,11 +365,19 @@ impl LocalMiseProcess {
         // equivalent for the event UI).
         let stdout_task = child.stdout.take().map(|pipe| {
             let callback = on_output.cloned();
-            tokio::spawn(collect_pipe_output(pipe, MiseCommandOutputSource::Stdout, callback))
+            tokio::spawn(collect_pipe_output(
+                pipe,
+                MiseCommandOutputSource::Stdout,
+                callback,
+            ))
         });
         let stderr_task = child.stderr.take().map(|pipe| {
             let callback = on_output.cloned();
-            tokio::spawn(collect_pipe_output(pipe, MiseCommandOutputSource::Stderr, callback))
+            tokio::spawn(collect_pipe_output(
+                pipe,
+                MiseCommandOutputSource::Stderr,
+                callback,
+            ))
         });
 
         let wait_result = tokio::time::timeout(timeout, child.wait()).await;
@@ -608,10 +621,7 @@ impl MiseProcessApi for LocalMiseProcess {
         })
     }
 
-    async fn run_shell_capture(
-        &self,
-        script: &str,
-    ) -> Result<MiseProcessResult, MiseProcessError> {
+    async fn run_shell_capture(&self, script: &str) -> Result<MiseProcessResult, MiseProcessError> {
         let shell_environment = self.shell_environment().await;
         let environment = self.build_environment(&shell_environment);
         let fallback_shell = std::env::var("SHELL").ok();

@@ -4,9 +4,9 @@
 
 use crate::models::{
     DashboardToolSummary, EnvironmentSignal, HealthLevel, InlineNotice,
-    MiseInstalledToolVersionRef, MiseRemoteToolVersionRef, MiseResolvedExecutableRef, MiseSourceRef,
-    ToolCommandAction, ToolProjectImpact, ToolRecord, ToolRemoteState, ToolVersionRecord,
-    WindowsShimPathStatus,
+    MiseInstalledToolVersionRef, MiseRemoteToolVersionRef, MiseResolvedExecutableRef,
+    MiseSourceRef, ToolCommandAction, ToolProjectImpact, ToolRecord, ToolRemoteState,
+    ToolVersionRecord, WindowsShimPathStatus,
 };
 use crate::process::{MiseProcessApi, MiseProcessError};
 use crate::query::MiseQueryApi;
@@ -146,8 +146,7 @@ impl MiseCliService {
         let remote_versions: Vec<ToolVersionRecord> = selected
             .iter()
             .map(|version| {
-                let is_update =
-                    update_version.as_deref() == Some(version.version.as_str());
+                let is_update = update_version.as_deref() == Some(version.version.as_str());
                 ToolVersionRecord {
                     version: version.version.clone(),
                     channel: if version.rolling {
@@ -198,8 +197,7 @@ impl MiseCliService {
         } else {
             HealthLevel::Healthy
         };
-        let remote_state = if !selected.is_empty() || remote_load.latest_stable_version.is_some()
-        {
+        let remote_state = if !selected.is_empty() || remote_load.latest_stable_version.is_some() {
             ToolRemoteState::Ready
         } else {
             ToolRemoteState::Unavailable
@@ -271,8 +269,7 @@ impl MiseCliService {
                     .map(|path| {
                         path.split(':')
                             .filter(|entry| {
-                                !entry.is_empty()
-                                    && entry.contains("/.local/share/mise/installs/")
+                                !entry.is_empty() && entry.contains("/.local/share/mise/installs/")
                             })
                             .count()
                     })
@@ -294,7 +291,10 @@ impl MiseCliService {
                     },
                 });
 
-                let java_home = environment.get("JAVA_HOME").map(String::as_str).unwrap_or("");
+                let java_home = environment
+                    .get("JAVA_HOME")
+                    .map(String::as_str)
+                    .unwrap_or("");
                 signals.push(EnvironmentSignal {
                     title: "JAVA_HOME".to_string(),
                     value: if java_home.is_empty() {
@@ -303,7 +303,8 @@ impl MiseCliService {
                         "已导出".to_string()
                     },
                     detail: if java_home.is_empty() {
-                        "当前环境没有导出 JAVA_HOME，Java 相关构建可能依赖额外 shell 配置。".to_string()
+                        "当前环境没有导出 JAVA_HOME，Java 相关构建可能依赖额外 shell 配置。"
+                            .to_string()
                     } else {
                         java_home.to_string()
                     },
@@ -323,7 +324,8 @@ impl MiseCliService {
                         "已读取".to_string()
                     },
                     detail: if sources.is_empty() {
-                        "暂时没有从 settings 命令读到显式配置来源，后续会继续补全 config 读取。".to_string()
+                        "暂时没有从 settings 命令读到显式配置来源，后续会继续补全 config 读取。"
+                            .to_string()
                     } else {
                         format!("当前设置来源: {}", sources.join(" / "))
                     },
@@ -339,13 +341,16 @@ impl MiseCliService {
                         EnvironmentSignal {
                             title: "mise CLI".to_string(),
                             value: "未检测到".to_string(),
-                            detail: "当前桌面应用没有找到可执行的 mise 命令，因此无法读取当前环境信息。".to_string(),
+                            detail:
+                                "当前桌面应用没有找到可执行的 mise 命令，因此无法读取当前环境信息。"
+                                    .to_string(),
                             level: HealthLevel::Critical,
                         },
                         EnvironmentSignal {
                             title: "首次安装状态".to_string(),
                             value: "需初始化".to_string(),
-                            detail: "这更像首次启动引导场景，不应该继续展示模拟的工具链状态。".to_string(),
+                            detail: "这更像首次启动引导场景，不应该继续展示模拟的工具链状态。"
+                                .to_string(),
                             level: HealthLevel::Warning,
                         },
                         EnvironmentSignal {
@@ -359,7 +364,9 @@ impl MiseCliService {
                         EnvironmentSignal {
                             title: "验证命令".to_string(),
                             value: "mise --version".to_string(),
-                            detail: "安装完成后先确认 CLI 能运行，再继续检查 PATH、shim 和项目配置。".to_string(),
+                            detail:
+                                "安装完成后先确认 CLI 能运行，再继续检查 PATH、shim 和项目配置。"
+                                    .to_string(),
                             level: HealthLevel::Info,
                         },
                     ]
@@ -368,13 +375,16 @@ impl MiseCliService {
                         EnvironmentSignal {
                             title: "环境信号读取失败".to_string(),
                             value: "暂不可用".to_string(),
-                            detail: "这次没有成功从 mise CLI 读取环境信息，请稍后重试。".to_string(),
+                            detail: "这次没有成功从 mise CLI 读取环境信息，请稍后重试。"
+                                .to_string(),
                             level: HealthLevel::Warning,
                         },
                         EnvironmentSignal {
                             title: "建议动作".to_string(),
                             value: "重新刷新".to_string(),
-                            detail: "可以先点击刷新环境数据；如果仍然失败，再查看错误输出定位问题。".to_string(),
+                            detail:
+                                "可以先点击刷新环境数据；如果仍然失败，再查看错误输出定位问题。"
+                                    .to_string(),
                             level: HealthLevel::Info,
                         },
                     ]
@@ -509,10 +519,7 @@ impl MiseCliService {
     }
 
     /// Port of `_safeFetchShellExecutable`.
-    async fn safe_fetch_shell_executable(
-        &self,
-        tool: &str,
-    ) -> Option<MiseResolvedExecutableRef> {
+    async fn safe_fetch_shell_executable(&self, tool: &str) -> Option<MiseResolvedExecutableRef> {
         self.query.fetch_shell_executable(tool).await.ok()
     }
 }
@@ -604,7 +611,9 @@ fn is_java_runtime_only_version(version: &str) -> bool {
 }
 
 /// Port of `_latestRemoteCandidates`: the newest handful, newest first.
-fn latest_remote_candidates(mut versions: Vec<MiseRemoteToolVersionRef>) -> Vec<MiseRemoteToolVersionRef> {
+fn latest_remote_candidates(
+    mut versions: Vec<MiseRemoteToolVersionRef>,
+) -> Vec<MiseRemoteToolVersionRef> {
     if versions.is_empty() {
         return versions;
     }
@@ -622,7 +631,10 @@ fn resolve_update_version(
     selected: &[MiseRemoteToolVersionRef],
     outdated_latest: Option<&str>,
 ) -> Option<String> {
-    if let Some(latest) = outdated_latest.map(str::trim).filter(|value| !value.is_empty()) {
+    if let Some(latest) = outdated_latest
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
         if compare_tool_versions(latest, active_version) == CmpOrdering::Greater {
             return Some(latest.to_string());
         }
@@ -750,11 +762,7 @@ fn use_command(tool: &str, version: &str) -> String {
 
 /// Port of `_useCommandForSource`: a global config source upgrades the command
 /// to `mise use --global`.
-fn use_command_for_source(
-    tool: &str,
-    version: &str,
-    source: Option<&MiseSourceRef>,
-) -> String {
+fn use_command_for_source(tool: &str, version: &str, source: Option<&MiseSourceRef>) -> String {
     let is_global = source
         .and_then(|source| source.path.as_deref())
         .map(|path| path.contains("/.config/mise/"))
@@ -861,9 +869,7 @@ fn tool_name(tool: &str) -> String {
         _ => {
             let mut chars = tool.chars();
             match chars.next() {
-                Some(first) => {
-                    first.to_uppercase().collect::<String>() + chars.as_str()
-                }
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
                 None => tool.to_string(),
             }
         }
@@ -938,10 +944,7 @@ fn runtime_owner_label(path: &str) -> Option<&'static str> {
 }
 
 /// Port of `_buildWindowsShimPathNotice`.
-fn build_windows_shim_path_notice(
-    tool_name: &str,
-    status: &WindowsShimPathStatus,
-) -> InlineNotice {
+fn build_windows_shim_path_notice(tool_name: &str, status: &WindowsShimPathStatus) -> InlineNotice {
     InlineNotice {
         title: "检测到 Windows 终端尚未接入 mise shims".to_string(),
         message: status.detail.clone().unwrap_or_else(|| {
@@ -957,13 +960,13 @@ fn build_windows_shim_path_notice(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::{BTreeMap, HashMap};
     use crate::models::{
         MiseCurrentToolRef, ShellEnvironmentLoadResult, ShellEnvironmentSource,
         WindowsShimPathSource,
     };
     use crate::process::MiseCommandRequest;
     use crate::process::MiseProcessResult;
+    use std::collections::{BTreeMap, HashMap};
 
     // -------------------------------------------------------------------
     // Fakes
@@ -1003,7 +1006,11 @@ mod tests {
             &self,
             _script: &str,
         ) -> Result<MiseProcessResult, MiseProcessError> {
-            Err(MiseProcessError::new("shell capture unavailable", String::new(), -1))
+            Err(MiseProcessError::new(
+                "shell capture unavailable",
+                String::new(),
+                -1,
+            ))
         }
 
         async fn resolve_executable_path(&self) -> String {
@@ -1087,9 +1094,7 @@ mod tests {
             Ok(self.installed.clone())
         }
 
-        async fn fetch_current_tools(
-            &self,
-        ) -> Result<Vec<MiseCurrentToolRef>, MiseProcessError> {
+        async fn fetch_current_tools(&self) -> Result<Vec<MiseCurrentToolRef>, MiseProcessError> {
             Ok(self.current.clone())
         }
 
@@ -1128,9 +1133,7 @@ mod tests {
             Ok(self.settings.clone())
         }
 
-        async fn fetch_environment(
-            &self,
-        ) -> Result<HashMap<String, String>, MiseProcessError> {
+        async fn fetch_environment(&self) -> Result<HashMap<String, String>, MiseProcessError> {
             Ok(self.environment.clone())
         }
 
@@ -1157,10 +1160,7 @@ mod tests {
         }
     }
 
-    fn service(
-        process: FakeProcess,
-        query: FakeQuery,
-    ) -> MiseCliService {
+    fn service(process: FakeProcess, query: FakeQuery) -> MiseCliService {
         MiseCliService::new(Arc::new(process), Arc::new(query))
     }
 
@@ -1214,8 +1214,9 @@ mod tests {
         assert_eq!(signals[0].value, "已回退");
         assert_eq!(signals[0].level, HealthLevel::Info);
         assert!(signals[0].detail.contains("已回退到桌面进程环境"));
-        assert!(signals.iter().any(|signal| signal.title == "活跃工具链"
-            && signal.value == "1 个活跃项"));
+        assert!(signals
+            .iter()
+            .any(|signal| signal.title == "活跃工具链" && signal.value == "1 个活跃项"));
         assert!(signals
             .iter()
             .any(|signal| signal.title == "PATH 导出" && signal.value == "1 段路径"));
@@ -1270,9 +1271,7 @@ mod tests {
             async fn fetch_settings(&self) -> Result<serde_json::Value, MiseProcessError> {
                 Err(MiseProcessError::new("unavailable", String::new(), -1))
             }
-            async fn fetch_environment(
-                &self,
-            ) -> Result<HashMap<String, String>, MiseProcessError> {
+            async fn fetch_environment(&self) -> Result<HashMap<String, String>, MiseProcessError> {
                 Err(MiseProcessError::new("unavailable", String::new(), -1))
             }
             async fn fetch_executable(
@@ -1296,12 +1295,10 @@ mod tests {
         assert_eq!(signals[0].title, "mise CLI");
         assert_eq!(signals[0].value, "未检测到");
         assert_eq!(signals[0].level, HealthLevel::Critical);
-        assert!(signals
-            .iter()
-            .any(|signal| signal.title == "下一步"
-                && signal
-                    .detail
-                    .contains(crate::shellenv::recommended_mise_install_command())));
+        assert!(signals.iter().any(|signal| signal.title == "下一步"
+            && signal
+                .detail
+                .contains(crate::shellenv::recommended_mise_install_command())));
         assert!(signals
             .iter()
             .any(|signal| signal.title == "验证命令" && signal.value == "mise --version"));
@@ -1340,16 +1337,15 @@ mod tests {
             ]),
             ..FakeQuery::installed(vec![])
         };
-        let hydrated = service(process, query).hydrate_tool_remote_state(tool).await;
+        let hydrated = service(process, query)
+            .hydrate_tool_remote_state(tool)
+            .await;
 
         assert_eq!(
             hydrated.update_version.as_deref(),
             Some("temurin-21.0.11+9.0.LTS")
         );
-        assert_eq!(
-            hydrated.latest_stable_version,
-            "temurin-21.0.11+9.0.LTS"
-        );
+        assert_eq!(hydrated.latest_stable_version, "temurin-21.0.11+9.0.LTS");
         assert_eq!(
             hydrated.remote_versions.first().map(|v| v.version.as_str()),
             Some("temurin-21.0.11+9.0.LTS")
@@ -1374,9 +1370,7 @@ mod tests {
             windows_shim: WindowsShimPathStatus::missing(
                 Some("C:\\Users\\demo\\AppData\\Local\\mise\\shims".to_string()),
                 "当前系统 PATH 里还没有 mise shims 目录。".to_string(),
-                Some(
-                    "$shimDir = \"C:\\Users\\demo\\AppData\\Local\\mise\\shims\"".to_string(),
-                ),
+                Some("$shimDir = \"C:\\Users\\demo\\AppData\\Local\\mise\\shims\"".to_string()),
             ),
             ..FakeProcess::default()
         };
@@ -1503,7 +1497,10 @@ mod tests {
     #[test]
     fn leading_major_extracts_first_digit_run() {
         assert_eq!(leading_major("java@21").as_deref(), Some("21"));
-        assert_eq!(leading_major("temurin-21.0.10+7.0.LTS").as_deref(), Some("21"));
+        assert_eq!(
+            leading_major("temurin-21.0.10+7.0.LTS").as_deref(),
+            Some("21")
+        );
         assert_eq!(leading_major("none"), None);
     }
 
@@ -1532,11 +1529,11 @@ mod tests {
         );
         let notice = build_windows_shim_path_notice("Go", &status);
         assert_eq!(notice.title, "检测到 Windows 终端尚未接入 mise shims");
-        assert_eq!(notice.message, "当前还没法确认 Windows 终端是否已经接入 mise。");
         assert_eq!(
-            notice.command_preview.as_deref(),
-            Some("mise reshim")
+            notice.message,
+            "当前还没法确认 Windows 终端是否已经接入 mise。"
         );
+        assert_eq!(notice.command_preview.as_deref(), Some("mise reshim"));
     }
 
     #[test]
@@ -1563,9 +1560,7 @@ mod tests {
         assert!(notice.message.contains("PATH 优先级冲突"));
 
         assert!(build_path_conflict_notice("node", Some(&mise_ref), None).is_none());
-        assert!(
-            build_path_conflict_notice("node", Some(&mise_ref), Some(&mise_ref)).is_none()
-        );
+        assert!(build_path_conflict_notice("node", Some(&mise_ref), Some(&mise_ref)).is_none());
     }
 
     #[test]
@@ -1580,11 +1575,7 @@ mod tests {
 
     #[test]
     fn windows_shim_source_enum_covers_missing_check() {
-        let status = WindowsShimPathStatus::missing(
-            None,
-            "missing",
-            None,
-        );
+        let status = WindowsShimPathStatus::missing(None, "missing", None);
         assert!(status.is_missing());
         assert_eq!(status.source, WindowsShimPathSource::Missing);
     }

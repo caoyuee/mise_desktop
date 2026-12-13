@@ -2,23 +2,30 @@
 //! All state lives in `MiseState` (process + query seams), so the frontend
 //! sees a stable command surface regardless of the backend implementation.
 
+use crate::action::{MiseActionProgressEvent, MiseActionResultPayload, MiseActionRunner};
 use crate::domain::MiseCliService;
+use crate::history::HistoryStore;
 use crate::models::{
-    DashboardToolSummary, EnvironmentSignal, MiseCurrentToolRef, MiseRemoteToolVersionRef,
-    MiseResolvedExecutableRef, ShellEnvironmentLoadResult, ToolRecord, WindowsShimPathStatus,
+    DashboardToolSummary, EnvironmentSignal, HistoryEntry, MiseCurrentToolRef,
+    MiseRemoteToolVersionRef, MiseResolvedExecutableRef, ScanDirectoryRecord,
+    ShellEnvironmentLoadResult, ToolRecord, WindowsShimPathStatus,
 };
 use crate::process::{LocalMiseProcess, MiseProcessApi};
 use crate::query::{LocalMiseQuery, MiseQueryApi};
+use crate::scan_directory::ScanDirectoryStore;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 /// Shared application state, port of the Dart service singletons.
 pub struct MiseState {
     process: Arc<dyn MiseProcessApi>,
     query: Arc<dyn MiseQueryApi>,
     service: MiseCliService,
+    action: MiseActionRunner,
+    history: HistoryStore,
+    scan_directories: ScanDirectoryStore,
 }
 
 impl MiseState {
@@ -27,12 +34,83 @@ impl MiseState {
             Arc::new(LocalMiseProcess::new(configured_executable_path));
         let query: Arc<dyn MiseQueryApi> = Arc::new(LocalMiseQuery::new(process.clone()));
         let service = MiseCliService::new(process.clone(), query.clone());
+        let action = MiseActionRunner::new(process.clone());
         Self {
             process,
             query,
             service,
+            action,
+            history: HistoryStore::default(),
+            scan_directories: ScanDirectoryStore::default(),
         }
     }
+}
+
+/// Port of `MiseActionService.runScript` — streams progress as
+/// `mise-action-progress` window events and returns the full result.
+#[tauri::command]
+pub async fn mise_run_action_script(
+    app: AppHandle,
+    state: State<'_, MiseState>,
+    script: String,
+    working_directory: Option<String>,
+) -> Result<MiseActionResultPayload, String> {
+    let on_progress = Arc::new(move |event: &MiseActionProgressEvent| {
+        // Best-effort emission: a closed window must not fail the action.
+        let _ = app.emit("mise-action-progress", event.clone());
+    });
+    state
+        .action
+        .run_script(&script, working_directory.as_deref(), Some(on_progress))
+        .await
+        .map(|result| result.to_payload())
+        .map_err(error_message)
+}
+
+/// Port of `HistoryService.fetchHistory`.
+#[tauri::command]
+pub fn mise_fetch_history(state: State<'_, MiseState>) -> Vec<HistoryEntry> {
+    state.history.fetch_history()
+}
+
+/// Port of `HistoryService.appendEntry`.
+#[tauri::command]
+pub fn mise_append_history_entry(state: State<'_, MiseState>, entry: HistoryEntry) {
+    state.history.append_entry(&entry);
+}
+
+/// Port of `ScanDirectoryService.fetchDirectories`.
+#[tauri::command]
+pub fn mise_fetch_scan_directories(state: State<'_, MiseState>) -> Vec<ScanDirectoryRecord> {
+    state.scan_directories.fetch_directories()
+}
+
+/// Port of `ScanDirectoryService.addDirectory`.
+#[tauri::command]
+pub fn mise_add_scan_directory(
+    state: State<'_, MiseState>,
+    path: String,
+) -> Vec<ScanDirectoryRecord> {
+    state.scan_directories.add_directory(&path)
+}
+
+/// Port of `ScanDirectoryService.removeDirectory`.
+#[tauri::command]
+pub fn mise_remove_scan_directory(
+    state: State<'_, MiseState>,
+    path: String,
+) -> Vec<ScanDirectoryRecord> {
+    state.scan_directories.remove_directory(&path)
+}
+
+/// Port of `ScanDirectoryService.setDirectoryEnabled`.
+#[tauri::command]
+pub fn mise_set_scan_directory_enabled(
+    state: State<'_, MiseState>,
+    path: String,
+    enabled: bool,
+) -> Vec<ScanDirectoryRecord> {
+    state.scan_directories.set_directory_enabled(&path, enabled)
 }
 
 fn error_message(error: crate::process::MiseProcessError) -> String {
@@ -100,9 +178,7 @@ pub async fn mise_current_tools(
 
 /// Port of `MiseQueryService.fetchOutdated`.
 #[tauri::command]
-pub async fn mise_outdated(
-    state: State<'_, MiseState>,
-) -> Result<BTreeMap<String, Value>, String> {
+pub async fn mise_outdated(state: State<'_, MiseState>) -> Result<BTreeMap<String, Value>, String> {
     state.query.fetch_outdated().await.map_err(error_message)
 }
 

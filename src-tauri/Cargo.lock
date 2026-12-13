@@ -1879,7 +1879,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mise-gui"
+name = "mise-desktop"
 version = "1.0.0"
 dependencies = [
  "async-trait",

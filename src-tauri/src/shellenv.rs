@@ -244,8 +244,12 @@ pub fn resolve_http_client_proxy_configuration(
     }
 
     let lookup = |keys: [&str; 2]| -> Option<String> {
-        keys.iter()
-            .find_map(|key| environment.get(*key).cloned().filter(|v| !v.trim().is_empty()))
+        keys.iter().find_map(|key| {
+            environment
+                .get(*key)
+                .cloned()
+                .filter(|v| !v.trim().is_empty())
+        })
     };
     let raw_proxy = if scheme.eq_ignore_ascii_case("https") {
         lookup(["https_proxy", "HTTPS_PROXY"]).or_else(|| lookup(["all_proxy", "ALL_PROXY"]))
@@ -452,7 +456,9 @@ pub fn shell_path(configured_shell: Option<&str>) -> String {
 pub fn shell_environment_fallback_detail(kind: ShellFallbackKind) -> &'static str {
     match kind {
         ShellFallbackKind::NonZeroExit => "登录 shell 返回了非零退出码，已回退到桌面进程环境。",
-        ShellFallbackKind::EmptyOutput => "登录 shell 没有返回可解析的环境变量，已回退到桌面进程环境。",
+        ShellFallbackKind::EmptyOutput => {
+            "登录 shell 没有返回可解析的环境变量，已回退到桌面进程环境。"
+        }
         ShellFallbackKind::Unparsable => "未能可靠解析 shell 输出，已回退到桌面进程环境。",
         ShellFallbackKind::Exception => "读取登录 shell 环境时发生异常，已回退到桌面进程环境。",
         ShellFallbackKind::Timeout => "读取登录 shell 环境超时，已回退到桌面进程环境。",
@@ -490,7 +496,10 @@ mod tests {
             environment.get("PATH").map(String::as_str),
             Some("/usr/local/bin:/usr/bin")
         );
-        assert_eq!(environment.get("HOME").map(String::as_str), Some("/Users/demo"));
+        assert_eq!(
+            environment.get("HOME").map(String::as_str),
+            Some("/Users/demo")
+        );
         assert_eq!(environment.len(), 2);
     }
 
@@ -523,13 +532,13 @@ mod tests {
     #[test]
     fn resolves_http_client_proxy_configuration_from_proxy_environment() {
         let mut environment = HashMap::new();
-        environment.insert("https_proxy".to_string(), "http://127.0.0.1:7890".to_string());
-
-        let proxy = resolve_http_client_proxy_configuration(
-            "api.github.com",
-            "https",
-            &environment,
+        environment.insert(
+            "https_proxy".to_string(),
+            "http://127.0.0.1:7890".to_string(),
         );
+
+        let proxy =
+            resolve_http_client_proxy_configuration("api.github.com", "https", &environment);
         environment.insert("no_proxy".to_string(), "localhost,127.0.0.1".to_string());
         let direct = resolve_http_client_proxy_configuration("localhost", "https", &environment);
 

@@ -12,10 +12,11 @@ use std::collections::HashMap;
 // ---------------------------------------------------------------------------
 
 /// Port of `enum HealthLevel`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum HealthLevel {
     Healthy,
+    #[default]
     Info,
     Warning,
     Critical,
@@ -30,6 +31,220 @@ impl HealthLevel {
             HealthLevel::Info => "提示",
             HealthLevel::Warning => "注意",
             HealthLevel::Critical => "风险",
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// History + scan directories (P2 persistence models)
+// ---------------------------------------------------------------------------
+
+/// Port of `enum HistoryStatus`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum HistoryStatus {
+    #[default]
+    Success,
+    Failure,
+    Canceled,
+}
+
+impl HistoryStatus {
+    /// Port of `HistoryStatusPresentation.label`.
+    #[allow(dead_code)] // P5: surfaced by the history list (Dart parity).
+    pub fn label(self) -> &'static str {
+        match self {
+            HistoryStatus::Success => "成功",
+            HistoryStatus::Failure => "失败",
+            HistoryStatus::Canceled => "取消",
+        }
+    }
+}
+
+/// Dart-parity lenient decoding: `timestamp` accepts numbers (or null) and
+/// stringifies them like Dart's `?.toString() ?? ''` in `_decodeEntry`.
+fn lenient_string<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde_json::Value;
+    let value = Value::deserialize(deserializer)?;
+    Ok(match value {
+        Value::String(text) => text,
+        Value::Number(number) => number.to_string(),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    })
+}
+
+/// Port of `class HistoryEntry`. Decodes with Dart-parity defaults: missing
+/// fields fall back to `''` / `--:--` / info / success exactly like
+/// `history_service.dart::_decodeEntry`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct HistoryEntry {
+    #[serde(default)]
+    command: String,
+    #[serde(default, deserialize_with = "lenient_string")]
+    timestamp: String,
+    #[serde(default)]
+    detail: String,
+    level: HealthLevel,
+    status: HistoryStatus,
+    exit_code: Option<i32>,
+    duration_ms: Option<i64>,
+    stdout: Option<String>,
+    stderr: Option<String>,
+    stdout_snippet: Option<String>,
+    stderr_snippet: Option<String>,
+}
+
+impl HistoryEntry {
+    #[allow(dead_code)] // builder kept for Dart parity; consumed by P5 command logging and tests
+    pub fn new(
+        command: impl Into<String>,
+        timestamp: impl Into<String>,
+        detail: impl Into<String>,
+        level: HealthLevel,
+    ) -> Self {
+        Self {
+            command: command.into(),
+            timestamp: timestamp.into(),
+            detail: detail.into(),
+            level,
+            status: HistoryStatus::Success,
+            exit_code: None,
+            duration_ms: None,
+            stdout: None,
+            stderr: None,
+            stdout_snippet: None,
+            stderr_snippet: None,
+        }
+    }
+
+    #[allow(dead_code)] // builder kept for Dart parity; consumed by P5 command logging and tests
+    pub fn with_status(mut self, status: HistoryStatus) -> Self {
+        self.status = status;
+        self
+    }
+
+    #[allow(dead_code)] // builder kept for Dart parity; consumed by P5 command logging and tests
+    pub fn with_exit_code(mut self, exit_code: Option<i32>) -> Self {
+        self.exit_code = exit_code;
+        self
+    }
+
+    #[allow(dead_code)] // builder/getter kept for Dart parity; consumed by P5 + tests
+    pub fn with_duration_ms(mut self, duration_ms: Option<i64>) -> Self {
+        self.duration_ms = duration_ms;
+        self
+    }
+
+    #[allow(dead_code)] // builder/getter kept for Dart parity; consumed by P5 + tests
+    pub fn with_output(
+        mut self,
+        stdout: Option<String>,
+        stderr: Option<String>,
+        stdout_snippet: Option<String>,
+        stderr_snippet: Option<String>,
+    ) -> Self {
+        self.stdout = stdout;
+        self.stderr = stderr;
+        self.stdout_snippet = stdout_snippet;
+        self.stderr_snippet = stderr_snippet;
+        self
+    }
+
+    #[allow(dead_code)] // builder/getter kept for Dart parity; consumed by P5 + tests
+    pub fn command(&self) -> &str {
+        &self.command
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn timestamp(&self) -> &str {
+        &self.timestamp
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn level(&self) -> HealthLevel {
+        self.level
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn status(&self) -> HistoryStatus {
+        self.status
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn exit_code(&self) -> Option<i32> {
+        self.exit_code
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn duration_ms(&self) -> Option<i64> {
+        self.duration_ms
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn stdout(&self) -> Option<&str> {
+        self.stdout.as_deref()
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn stderr(&self) -> Option<&str> {
+        self.stderr.as_deref()
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn stdout_snippet(&self) -> Option<&str> {
+        self.stdout_snippet.as_deref()
+    }
+
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn stderr_snippet(&self) -> Option<&str> {
+        self.stderr_snippet.as_deref()
+    }
+
+    /// Port of `HistoryEntry.isFailure`.
+    #[allow(dead_code)] // getter kept for Dart parity; consumed by P5 + tests
+    pub fn is_failure(&self) -> bool {
+        self.status == HistoryStatus::Failure || self.exit_code.is_some_and(|code| code != 0)
+    }
+}
+
+/// Port of `class ScanDirectoryRecord`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ScanDirectoryRecord {
+    pub(crate) path: String,
+    pub(crate) enabled: bool,
+}
+
+impl ScanDirectoryRecord {
+    pub fn new(path: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            enabled: true,
+        }
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub(crate) fn with_enabled(&self, enabled: bool) -> Self {
+        Self {
+            path: self.path.clone(),
+            enabled,
         }
     }
 }

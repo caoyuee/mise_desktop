@@ -29,9 +29,8 @@ pub trait MiseQueryApi: Send + Sync {
         &self,
         tool: &str,
     ) -> Result<Vec<MiseRemoteToolVersionRef>, MiseProcessError>;
-    async fn fetch_outdated(
-        &self,
-    ) -> Result<BTreeMap<String, serde_json::Value>, MiseProcessError>;
+    async fn fetch_outdated(&self)
+        -> Result<BTreeMap<String, serde_json::Value>, MiseProcessError>;
     async fn fetch_settings(&self) -> Result<serde_json::Value, MiseProcessError>;
     async fn fetch_environment(&self) -> Result<HashMap<String, String>, MiseProcessError>;
     async fn fetch_executable(
@@ -73,7 +72,8 @@ impl MiseQueryApi for LocalMiseQuery {
             .process
             .run(&MiseCommandRequest::new(["ls", "--json"]))
             .await?;
-        let tools = parse_installed_tools(&result.stdout).ok_or_else(|| Self::parse_error("ls --json", &result))?;
+        let tools = parse_installed_tools(&result.stdout)
+            .ok_or_else(|| Self::parse_error("ls --json", &result))?;
         Ok(tools)
     }
 
@@ -141,9 +141,7 @@ impl MiseQueryApi for LocalMiseQuery {
     ) -> Result<MiseResolvedExecutableRef, MiseProcessError> {
         let result = self
             .process
-            .run(
-                &MiseCommandRequest::new(["which", subject]).with_allow_non_zero_exit(),
-            )
+            .run(&MiseCommandRequest::new(["which", subject]).with_allow_non_zero_exit())
             .await?;
         Ok(MiseResolvedExecutableRef {
             subject: subject.to_string(),
@@ -205,9 +203,9 @@ pub fn parse_installed_tools(
                 let mut item = item.as_object()?.clone();
                 item.entry("tool")
                     .or_insert_with(|| serde_json::Value::String(tool.clone()));
-                if let Ok(reference) =
-                    serde_json::from_value::<MiseInstalledToolVersionRef>(serde_json::Value::Object(item))
-                {
+                if let Ok(reference) = serde_json::from_value::<MiseInstalledToolVersionRef>(
+                    serde_json::Value::Object(item),
+                ) {
                     versions.push(reference);
                 }
             }
@@ -241,10 +239,7 @@ pub fn parse_current_tools(stdout: &str) -> Vec<MiseCurrentToolRef> {
 /// Port of the `mise ls-remote --json` parsing: an array of remote version
 /// refs (tool injected when absent; a top-level object with a `versions`
 /// array is accepted too).
-pub fn parse_remote_versions(
-    stdout: &str,
-    tool: &str,
-) -> Option<Vec<MiseRemoteToolVersionRef>> {
+pub fn parse_remote_versions(stdout: &str, tool: &str) -> Option<Vec<MiseRemoteToolVersionRef>> {
     let value: serde_json::Value = serde_json::from_str(stdout).ok()?;
     let list = match &value {
         serde_json::Value::Array(list) => list.clone(),
@@ -371,13 +366,19 @@ mod tests {
     fn keeps_only_string_values_in_environment_map() {
         let stdout = r#"{ "PATH": "/usr/bin", "JAVA_HOME": "/opt/jdk", "NESTED": {"a": 1} }"#;
         let environment = parse_environment_map(stdout).expect("valid payload");
-        assert_eq!(environment.get("PATH").map(String::as_str), Some("/usr/bin"));
+        assert_eq!(
+            environment.get("PATH").map(String::as_str),
+            Some("/usr/bin")
+        );
         assert!(!environment.contains_key("NESTED"));
     }
 
     #[test]
     fn trims_shell_command_payload_noise() {
-        assert_eq!(trim_blank_edge_lines("\n\n/usr/bin/node\n\n"), "/usr/bin/node");
+        assert_eq!(
+            trim_blank_edge_lines("\n\n/usr/bin/node\n\n"),
+            "/usr/bin/node"
+        );
         assert_eq!(trim_blank_edge_lines("a  \n\nb"), "a\n\nb");
     }
 }
