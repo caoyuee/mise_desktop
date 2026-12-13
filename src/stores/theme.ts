@@ -6,9 +6,7 @@ export type ThemePreference = "system" | "light" | "dark";
 const STORAGE_KEY = "mise-desktop:theme";
 
 function resolveSystemTheme(): Exclude<ThemePreference, "system"> {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 export const useThemeStore = defineStore("theme", () => {
@@ -20,20 +18,17 @@ export const useThemeStore = defineStore("theme", () => {
   );
 
   function apply() {
-    resolved.value =
-      preference.value === "system" ? resolveSystemTheme() : preference.value;
+    resolved.value = preference.value === "system" ? resolveSystemTheme() : preference.value;
     document.documentElement.classList.toggle("dark", resolved.value === "dark");
   }
 
   function init() {
     apply();
-    window
-      .matchMedia("(prefers-color-scheme: dark)")
-      .addEventListener("change", () => {
-        if (preference.value === "system") {
-          apply();
-        }
-      });
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (preference.value === "system") {
+        apply();
+      }
+    });
   }
 
   function set(next: ThemePreference) {

@@ -17,13 +17,9 @@ const route = useRoute();
 </script>
 
 <template>
-  <aside
-    class="flex w-60 shrink-0 flex-col border-r border-line bg-panel-soft"
-  >
+  <aside class="flex w-60 shrink-0 flex-col border-r border-line bg-panel-soft">
     <div class="flex items-center gap-3 px-5 pt-6 pb-4">
-      <div
-        class="flex size-10 items-center justify-center rounded-xl bg-accent-soft"
-      >
+      <div class="flex size-10 items-center justify-center rounded-xl bg-accent-soft">
         <span class="text-lg font-black text-accent">M</span>
       </div>
       <div>

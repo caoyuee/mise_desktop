@@ -7,18 +7,14 @@ import ThemeSwitch from "./components/ThemeSwitch.vue";
 import MiseVersionChip from "./components/MiseVersionChip.vue";
 
 const route = useRoute();
-const current = computed(
-  () => routes.find((entry) => entry.name === route.name) ?? routes[0],
-);
+const current = computed(() => routes.find((entry) => entry.name === route.name) ?? routes[0]);
 </script>
 
 <template>
   <div class="flex h-full">
     <AppSidebar />
     <main class="flex min-w-0 flex-1 flex-col">
-      <header
-        class="flex items-center justify-between gap-4 border-b border-line px-8 py-4"
-      >
+      <header class="flex items-center justify-between gap-4 border-b border-line px-8 py-4">
         <div class="min-w-0">
           <h1 class="truncate text-lg font-semibold text-ink-1">
             {{ current.label }}

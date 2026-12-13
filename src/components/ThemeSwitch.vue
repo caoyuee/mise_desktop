@@ -11,9 +11,7 @@ const store = useThemeStore();
 </script>
 
 <template>
-  <div
-    class="flex overflow-hidden rounded-lg border border-line bg-panel text-xs"
-  >
+  <div class="flex overflow-hidden rounded-lg border border-line bg-panel text-xs">
     <button
       v-for="option in options"
       :key="option.value"

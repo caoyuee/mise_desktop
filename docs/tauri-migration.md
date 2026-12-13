@@ -5,33 +5,33 @@
 
 ## 技术栈
 
-| 项 | 选择 |
-|---|---|
-| 桌面框架 | Tauri 2 |
-| 前端 | Vue 3 + TypeScript + Pinia + Vue Router |
-| 样式 | Tailwind CSS 4(自定义设计令牌,深浅双主题) |
-| 构建 | Vite 7 + vue-tsc |
-| Rust 域 | tokio / serde / toml_edit(P3) / notify(P3) / walkdir(P4) |
+| 项       | 选择                                                     |
+| -------- | -------------------------------------------------------- |
+| 桌面框架 | Tauri 2                                                  |
+| 前端     | Vue 3 + TypeScript + Pinia + Vue Router                  |
+| 样式     | Tailwind CSS 4(自定义设计令牌,深浅双主题)                |
+| 构建     | Vite 7 + vue-tsc                                         |
+| Rust 域  | tokio / serde / toml_edit(P3) / notify(P3) / walkdir(P4) |
 
 ## 层级映射(Flutter → Tauri)
 
-| Flutter 现状 | Tauri 对应 | 阶段 |
-|---|---|---|
-| `lib/services/mise_process_service.dart`(966 行:可执行文件定位、登录 shell 环境捕获、超时) | Rust `mise::process`(tokio::process + `$SHELL -lc` marker 协议) | P1 |
-| `lib/services/mise_query_service.dart`(`ls --json` / `ls-remote --json` / `outdated --json` / `settings ls --json-extended` / `which`) | Rust `mise::query` + serde 强类型 | P1 |
-| `lib/models/app_models.dart`(661 行,HealthLevel 贯穿) | Rust `models` + serde,前端 TS 类型镜像 | P1 |
-| `lib/services/mise_cli_service.dart`(业务聚合、版本比较器、项目影响) | Rust `mise::domain` | P1 |
-| `lib/services/mise_action_service.dart`(动作执行、锁文件快照、失败清理) | Rust `mise::actions` + `app.emit()` 事件流 | P2 |
-| `history_service.dart` / `scan_directory_service.dart`(JSON 持久化) | Rust 读写 `app_data_dir()` | P2 |
-| `config_service.dart`(TOML diff 预览、runtime/proxy 设置) | Rust `config`(toml_edit 保格式编辑) | P3 |
-| `config_watch_service.dart`(文件监听 320ms debounce) | Rust `notify` + 事件推送 | P3 |
-| `project_scan_service.dart`(BFS 扫描 mise.toml/.tool-versions、覆盖分析) | Rust `scan`(walkdir + ignore) | P4 |
-| `mise_self_update_service.dart`(GitHub API、按来源生成升级命令) | Rust `mise::self_update` | P6 |
-| `app_update_service.dart`(应用自更) | `tauri-plugin-updater` | P6 |
-| `file_selector` | `tauri-plugin-dialog` | P4 |
-| `package_info_plus` | `tauri::AppHandle.package_info()` | P6 |
-| MethodChannel `toggleMaximize` | Tauri window API(自定义标题栏用 data-tauri-drag-region) | P5 |
-| `scripts/` 手写打包(DMG/zip/tar) | tauri bundler + GitHub Actions | P7 |
+| Flutter 现状                                                                                                                           | Tauri 对应                                                      | 阶段 |
+| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---- |
+| `lib/services/mise_process_service.dart`(966 行:可执行文件定位、登录 shell 环境捕获、超时)                                             | Rust `mise::process`(tokio::process + `$SHELL -lc` marker 协议) | P1   |
+| `lib/services/mise_query_service.dart`(`ls --json` / `ls-remote --json` / `outdated --json` / `settings ls --json-extended` / `which`) | Rust `mise::query` + serde 强类型                               | P1   |
+| `lib/models/app_models.dart`(661 行,HealthLevel 贯穿)                                                                                  | Rust `models` + serde,前端 TS 类型镜像                          | P1   |
+| `lib/services/mise_cli_service.dart`(业务聚合、版本比较器、项目影响)                                                                   | Rust `mise::domain`                                             | P1   |
+| `lib/services/mise_action_service.dart`(动作执行、锁文件快照、失败清理)                                                                | Rust `mise::actions` + `app.emit()` 事件流                      | P2   |
+| `history_service.dart` / `scan_directory_service.dart`(JSON 持久化)                                                                    | Rust 读写 `app_data_dir()`                                      | P2   |
+| `config_service.dart`(TOML diff 预览、runtime/proxy 设置)                                                                              | Rust `config`(toml_edit 保格式编辑)                             | P3   |
+| `config_watch_service.dart`(文件监听 320ms debounce)                                                                                   | Rust `notify` + 事件推送                                        | P3   |
+| `project_scan_service.dart`(BFS 扫描 mise.toml/.tool-versions、覆盖分析)                                                               | Rust `scan`(walkdir + ignore)                                   | P4   |
+| `mise_self_update_service.dart`(GitHub API、按来源生成升级命令)                                                                        | Rust `mise::self_update`                                        | P6   |
+| `app_update_service.dart`(应用自更)                                                                                                    | `tauri-plugin-updater`                                          | P6   |
+| `file_selector`                                                                                                                        | `tauri-plugin-dialog`                                           | P4   |
+| `package_info_plus`                                                                                                                    | `tauri::AppHandle.package_info()`                               | P6   |
+| MethodChannel `toggleMaximize`                                                                                                         | Tauri window API(自定义标题栏用 data-tauri-drag-region)         | P5   |
+| `scripts/` 手写打包(DMG/zip/tar)                                                                                                       | tauri bundler + GitHub Actions                                  | P7   |
 
 ## 阶段计划
 
